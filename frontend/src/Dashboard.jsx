@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { Icon, PageHead, EmptyState } from "./Parts.jsx";
+import { upcomingRequirements } from "./scholarships/api.js";
 import {
   SUBMITTED_STATUSES,
   DECIDED_STATUSES,
@@ -13,10 +15,30 @@ import {
 const sum = (list) => list.reduce((total, s) => total + (Number(s.amount) || 0), 0);
 
 const TASKS = {
-  "Not Started": "Start your application",
+  Researched: "Start your application",
   "In Progress": "Finish and submit",
-  Applied: "Confirm it was submitted",
 };
+
+// Checklist items, follow-ups, and applications to start, soonest first
+function buildTasks(items, requirements) {
+  const tasks = [];
+  const open = (s) => !SUBMITTED_STATUSES.includes(s.status);
+
+  for (const r of requirements) {
+    if (SUBMITTED_STATUSES.includes(r.scholarship_status)) continue;
+    tasks.push({ key: `r${r.id}`, title: r.title, sub: `${r.scholarship_name} · ${r.category}`, date: r.due_date, scholarshipId: r.scholarship_id });
+  }
+  for (const s of items) {
+    if (s.follow_up_date && daysFromToday(s.follow_up_date) >= -7) {
+      tasks.push({ key: `f${s.id}`, title: "Follow up", sub: s.name, date: s.follow_up_date, scholarshipId: s.id });
+    }
+    // Applications without a checklist still get a reminder from their status
+    if (open(s) && !s.req_total && s.deadline && daysFromToday(s.deadline) >= 0) {
+      tasks.push({ key: `s${s.id}`, title: TASKS[s.status] || "Review this application", sub: s.name, date: s.deadline, scholarshipId: s.id });
+    }
+  }
+  return tasks.sort((a, b) => a.date.localeCompare(b.date));
+}
 
 function Metric({ label, value, sub, bar }) {
   return (
@@ -34,12 +56,26 @@ function Metric({ label, value, sub, bar }) {
 }
 
 function Dashboard({ items, offline, onNavigate }) {
+  const [requirements, setRequirements] = useState([]);
+
+  // Reload checklist due dates whenever checklist progress or statuses change
+  const signature = items.map((s) => `${s.id}:${s.status}:${s.req_done}/${s.req_total}`).join(",");
+  useEffect(() => {
+    upcomingRequirements()
+      .then(setRequirements)
+      .catch(() => {});
+  }, [signature]);
+
   const total = items.length;
-  const active = items.filter((s) => s.status === "In Progress" || s.status === "Applied");
+  const active = items.filter((s) => s.status === "In Progress");
   const submitted = items.filter((s) => SUBMITTED_STATUSES.includes(s.status));
   const awarded = items.filter((s) => s.status === "Awarded");
   const undecided = items.filter((s) => !DECIDED_STATUSES.includes(s.status));
   const completion = total ? Math.round((submitted.length / total) * 100) : 0;
+  const reqTotal = items.reduce((n, s) => n + (s.req_total || 0), 0);
+  const reqDone = items.reduce((n, s) => n + (s.req_done || 0), 0);
+  const tasks = buildTasks(items, requirements);
+  const awardedTotal = awarded.reduce((n, s) => n + (Number(s.award_amount ?? s.amount) || 0), 0);
 
   const todo = items
     .filter((s) => !SUBMITTED_STATUSES.includes(s.status) && s.deadline && daysFromToday(s.deadline) >= 0)
@@ -48,7 +84,7 @@ function Dashboard({ items, offline, onNavigate }) {
 
   const inFlight = items
     .filter((s) => !SUBMITTED_STATUSES.includes(s.status))
-    .sort((a, b) => progressFor(b.status) - progressFor(a.status))
+    .sort((a, b) => progressFor(b) - progressFor(a))
     .slice(0, 6);
 
   const recent = submitted
@@ -81,11 +117,11 @@ function Dashboard({ items, offline, onNavigate }) {
         <>
           <div className="metrics">
             <Metric label="Scholarships tracked" value={total} />
-            <Metric label="Active applications" value={active.length} sub="In progress or applied" />
+            <Metric label="Active applications" value={active.length} sub="In progress" />
             <Metric label="Submitted" value={submitted.length} sub="Including decided" />
             <Metric label="Awarded" value={awarded.length} />
             <Metric label="Potential award total" value={money(sum(undecided))} sub="Not yet awarded or declined" />
-            <Metric label="Awarded total" value={money(sum(awarded))} />
+            <Metric label="Awarded total" value={money(awardedTotal)} />
             <Metric
               label="Application completion"
               value={`${completion}%`}
@@ -93,6 +129,12 @@ function Dashboard({ items, offline, onNavigate }) {
               sub={`${submitted.length} of ${total} submitted`}
             />
             <Metric label="Due in 14 days" value={soon.length} sub="Not yet submitted" />
+            <Metric
+              label="Requirements done"
+              value={reqTotal ? `${Math.round((reqDone / reqTotal) * 100)}%` : "–"}
+              bar={reqTotal ? Math.round((reqDone / reqTotal) * 100) : 0}
+              sub={reqTotal ? `${reqDone} of ${reqTotal} checklist items` : "Add checklists in My Scholarships"}
+            />
           </div>
 
           <div className="cols">
@@ -121,16 +163,19 @@ function Dashboard({ items, offline, onNavigate }) {
               <div className="card-head">
                 <h2 className="card-title">Upcoming tasks</h2>
               </div>
-              {todo.length === 0 && <p className="muted-text">No open tasks.</p>}
-              {todo.slice(0, 5).map((s) => (
-                <div className="row" key={s.id}>
-                  <div className="row-main">
-                    <div className="row-title">{TASKS[s.status] || "Review this application"}</div>
-                    <div className="row-sub">{s.name}</div>
-                  </div>
-                  <span className="row-sub">Due {formatDate(s.deadline)}</span>
-                </div>
-              ))}
+              {tasks.length === 0 && <p className="muted-text">No open tasks.</p>}
+              {tasks.slice(0, 6).map((t) => {
+                const left = daysFromToday(t.date);
+                return (
+                  <button className="row row-btn" key={t.key} onClick={() => onNavigate("scholarships", { focusId: t.scholarshipId })}>
+                    <div className="row-main">
+                      <div className="row-title">{t.title}</div>
+                      <div className="row-sub">{t.sub}</div>
+                    </div>
+                    <span className={`row-sub${left < 0 ? " t-danger-text" : ""}`}>{left < 0 ? `Overdue · ${formatDate(t.date)}` : `Due ${formatDate(t.date)}`}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -144,10 +189,13 @@ function Dashboard({ items, offline, onNavigate }) {
                 <div key={s.id} style={{ marginBottom: 14 }}>
                   <div className="row-between">
                     <span className="row-title">{s.name}</span>
-                    <span className="row-sub">{progressFor(s.status)}%</span>
+                    <span className="row-sub">
+                      {s.req_total ? `${s.req_done}/${s.req_total} · ` : ""}
+                      {progressFor(s)}%
+                    </span>
                   </div>
-                  <div className="progress" role="progressbar" aria-valuenow={progressFor(s.status)} aria-valuemin="0" aria-valuemax="100">
-                    <span style={{ width: `${progressFor(s.status)}%` }} />
+                  <div className="progress" role="progressbar" aria-valuenow={progressFor(s)} aria-valuemin="0" aria-valuemax="100">
+                    <span style={{ width: `${progressFor(s)}%` }} />
                   </div>
                 </div>
               ))}

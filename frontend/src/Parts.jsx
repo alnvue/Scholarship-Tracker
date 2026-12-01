@@ -48,6 +48,13 @@ const ICONS = {
   right: <path d="m9 18 6-6-6-6" />,
   x: <path d="M18 6 6 18M6 6l12 12" />,
   list: <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />,
+  check: <path d="M20 6 9 17l-5-5" />,
+  clip: <path d="m21 11-8.6 8.6a5 5 0 0 1-7-7l8.5-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l8-8" />,
+  external: <path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />,
+  filter: <path d="M22 3H2l8 9.5V19l4 2v-8.5z" />,
+  bookmark: <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />,
+  trash: <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" />,
+  shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4" />,
 };
 
 export function Icon({ name, size = 18 }) {

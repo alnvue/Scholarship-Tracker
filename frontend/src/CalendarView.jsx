@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { upcomingRequirements } from "./scholarships/api.js";
 import { Icon, PageHead } from "./Parts.jsx";
 import { API_ROOT, SUBMITTED_STATUSES, daysFromToday, formatDate, money } from "./scholarshipUtils.js";
 
@@ -18,6 +19,14 @@ function toneFor(s) {
 }
 
 function CalendarView({ items }) {
+  const [requirements, setRequirements] = useState([]);
+  const signature = items.map((s) => `${s.id}:${s.status}:${s.req_done}/${s.req_total}`).join(",");
+  useEffect(() => {
+    upcomingRequirements()
+      .then(setRequirements)
+      .catch(() => {});
+  }, [signature]);
+
   const now = new Date();
   const todayKey = keyOf(now.getFullYear(), now.getMonth(), now.getDate());
 
@@ -35,10 +44,17 @@ function CalendarView({ items }) {
     for (const s of items) {
       if (s.deadline) add(s.deadline, { id: `d${s.id}`, label: s.name, kind: "Deadline", tone: toneFor(s), s });
       if (s.winner_date) add(s.winner_date, { id: `w${s.id}`, label: s.name, kind: "Winner announced", tone: "warn", s });
+      if (s.follow_up_date) add(s.follow_up_date, { id: `f${s.id}`, label: `Follow up: ${s.name}`, kind: "Follow-up", tone: "follow", s });
+    }
+
+    const byId = Object.fromEntries(items.map((s) => [s.id, s]));
+    for (const r of requirements) {
+      const s = byId[r.scholarship_id];
+      if (s) add(r.due_date, { id: `r${r.id}`, label: `${r.title}: ${s.name}`, kind: `Requirement due (${r.category})`, tone: "req", s });
     }
 
     return map;
-  }, [items]);
+  }, [items, requirements]);
 
   function shift(delta) {
     setCursor((c) => {
@@ -58,7 +74,7 @@ function CalendarView({ items }) {
 
   return (
     <>
-      <PageHead title="Calendar" sub="Deadlines and winner announcements in one place.">
+      <PageHead title="Calendar" sub="Deadlines, requirement due dates, follow-ups, and announcements in one place.">
         <a className="btn" href={`${API_ROOT}/calendar.ics?mode=alarms`}>
           <Icon name="calendar" size={16} /> Apple / Outlook (.ics)
         </a>
@@ -116,6 +132,8 @@ function CalendarView({ items }) {
         <span className="t-info"><i />Upcoming deadline</span>
         <span className="t-ok"><i />Submitted</span>
         <span className="t-warn"><i />Winner announced</span>
+        <span className="t-req"><i />Requirement due</span>
+        <span className="t-follow"><i />Follow-up</span>
         <span className="t-muted"><i />Past</span>
       </div>
 

@@ -5,17 +5,23 @@ Full-stack scholarship management application built with React, Python (Flask), 
 ## Screenshots
 
 ![Light theme](screenshot/light.png)
-![Quest theme](screenshot/quest.png)
-![Sky Run theme](screenshot/sky-run.png)
-![Browser clipper](screenshot/clipper.png)
+![Dark theme](screenshot/dark.png)
+![Ocean theme](screenshot/ocean.png)
+![Forest theme](screenshot/forest.png)
 
 ## Features
 
 - Add, edit, and delete scholarships (name, provider, amount, link, description, requirements)
 - Application window with open date, deadline, and winner announcement date, plus a live status badge (Opens in X days, Closes in X days, Closed)
-- Track application status (Not Started, In Progress, Applied, Submitted) with an automatic submission date
-- Search, filter by status or closing soon, sort by deadline, amount, name, or newest, and hide closed scholarships
-- Eight themes, including animated 8-bit scenes, plus a custom accent color
+- Application status in five stages (Researched, In Progress, Submitted, Awarded, Declined) with an automatic submission date and a status history
+- A requirements checklist for every scholarship (personal statement, essays, resume, recommendation letters, transcript, and more) with due dates, notes, file attachments, and a completion percentage
+- Follow-up dates and award information (amount awarded, notes)
+- Scholarship Database: save listings you find (with their official link and source), mark them researched, and save them to your tracker with a starter checklist. Listings are never marked as checked unless you confirm them on the official page.
+- Search and filters on both pages: keywords, sponsor, major, location, education level, GPA, citizenship, award amount and type, deadline, and status, with suggestions, active-filter chips, Clear all, and sorting
+- A search box in the top bar that searches My Scholarships and the database at once (press / to jump to it)
+- Duplicate protection: the same scholarship from the same sponsor can't be added twice
+- Materials Library with a Google Docs-style essay editor (Tiptap) and autosave
+- Four themes: Light, Dark, Ocean, Forest
 - Browser extension that pulls the name, amount, deadline, and eligibility from the page you are viewing
 - Auto-refreshing list and an offline warning when the backend is not running
 - Terminal version of the app (`main.py`)
@@ -72,4 +78,22 @@ python main.py
 | POST | `/api/scholarships` | Add a scholarship |
 | PUT | `/api/scholarships/<id>` | Edit a scholarship |
 | PUT | `/api/scholarships/<id>/status` | Change application status |
-| DELETE | `/api/scholarships/<id>` | Delete a scholarship |
+| DELETE | `/api/scholarships/<id>` | Delete a scholarship (and its checklist and files) |
+| GET | `/api/scholarships/<id>` | One scholarship with its status history |
+| GET | `/api/statuses` | The five application statuses |
+| GET, POST | `/api/scholarships/<id>/requirements` | List or add checklist items |
+| PUT, DELETE | `/api/requirements/<id>` | Edit or delete a checklist item |
+| POST, GET, DELETE | `/api/requirements/<id>/attachment` | Attach, download, or remove a file (PDF, Word, text, or image, up to 10 MB) |
+| GET | `/api/requirements/upcoming` | Unfinished checklist items with due dates |
+| GET, POST | `/api/catalog` | List or add Scholarship Database listings |
+| PUT, DELETE | `/api/catalog/<id>` | Edit or remove a listing |
+| PUT | `/api/catalog/<id>/researched` | Mark a listing researched |
+| POST | `/api/catalog/<id>/save` | Copy a listing into your tracker |
+| GET, POST, PUT, DELETE | `/api/essays` | Materials Library essays |
+
+## Data and backups
+
+- Everything is stored in `scholarships.db` (SQLite) next to `app.py`. New tables and columns are added automatically when the server starts; nothing is removed.
+- Older status labels are converted once: Not Started → Researched, Applied → Submitted, Not Selected → Declined. Before that happens, the app saves a copy named `scholarships.backup-<date>.db`.
+- Files attached to checklist items are saved in the `uploads` folder under random names. That folder is in `.gitignore`, so personal documents are never pushed to GitHub.
+- This version runs on your own computer for one person. There are no accounts yet, so anyone who can open the app on your computer can see your data.

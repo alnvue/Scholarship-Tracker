@@ -1,0 +1,56 @@
+/* ================= Materials Library ================= */
+.essays .lib-card { margin-bottom: 16px; }
+.tab-dot { display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: var(--warn); vertical-align: middle; }
+
+/* Essay list */
+.lib-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 10px; margin: 0 -10px; border-top: 1px solid var(--border); border-radius: var(--radius-sm); }
+.lib-row:hover { background: color-mix(in srgb, var(--text) 3%, transparent); }
+.lib-row.open { background: color-mix(in srgb, var(--accent-text) 7%, transparent); }
+.lib-title { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.lib-title:hover { color: var(--accent-text); }
+.lib-rename { max-width: 360px; padding: 5px 9px; }
+.lib-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+
+/* Prompt finder */
+.finder-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin-bottom: 10px; }
+.finder-results { margin-top: 12px; }
+
+/* Document header: title, save status, tags */
+.doc-head { margin-bottom: 12px; padding: 14px 18px; }
+.doc-head-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.doc-title {
+  flex: 1 1 260px; min-width: 0; padding: 4px 8px; margin-left: -8px;
+  border: 1px solid transparent; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text); font: inherit; font-size: 1.35em; font-weight: 650; letter-spacing: -0.015em;
+}
+.doc-title:hover { border-color: var(--border); }
+.doc-title:focus { outline: none; border-color: var(--accent-text); background: var(--input); }
+.doc-title::placeholder { color: var(--text-2); opacity: 0.7; }
+.doc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.doc-actions .btn:disabled { opacity: 0.45; cursor: default; }
+
+.save-status { display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; color: var(--text-2); font-size: 0.85em; white-space: nowrap; }
+.save-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.save-status.s-saving::before, .save-status.s-unsaved::before { background: var(--warn); }
+.save-status.s-error { color: var(--danger); }
+.save-status.s-error::before, .save-status.s-needs-title::before { background: var(--danger); }
+
+.doc-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.chip {
+  padding: 4px 11px; border: 1px solid var(--border); border-radius: 999px;
+  background: transparent; color: var(--text-2); font: inherit; font-size: 0.82em; cursor: pointer;
+}
+.chip:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent-text) 40%, var(--border)); }
+.chip.on { background: color-mix(in srgb, var(--accent-text) 16%, transparent); border-color: transparent; color: var(--accent-text); }
+.chip-input { width: 110px; padding: 4px 10px; border: 1px dashed var(--border); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: 0.82em; }
+.chip-input:focus { outline: none; border-color: var(--accent-text); width: 170px; }
+
+.doc-stats { margin: 10px 2px 16px; color: var(--text-2); font-size: 0.85em; }
+.doc-stats .over { color: var(--danger); }
+.doc-stats .under { color: var(--ok); }
+
+@media (max-width: 700px) {
+  .lib-row { flex-direction: column; align-items: stretch; }
+  .lib-actions { justify-content: flex-start; }
+  .finder-grid { grid-template-columns: 1fr; }
+}

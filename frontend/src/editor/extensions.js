@@ -1,0 +1,34 @@
+import StarterKit from "@tiptap/starter-kit";
+import { TextStyle, FontSize, FontFamily, Color } from "@tiptap/extension-text-style";
+import Highlight from "@tiptap/extension-highlight";
+import TextAlign from "@tiptap/extension-text-align";
+import { Placeholder } from "@tiptap/extensions";
+import { BlockFormat } from "./blockFormat.js";
+import { SearchHighlight } from "./searchHighlight.js";
+
+// Everything the essay editor knows how to do. Each line turns on one feature.
+export function makeExtensions() {
+  return [
+    StarterKit.configure({
+      heading: { levels: [1, 2, 3] },
+      code: false,
+      codeBlock: false,
+      horizontalRule: false,
+      link: {
+        openOnClick: false, // clicking a link while writing puts the cursor there instead of leaving the page
+        autolink: true,
+        defaultProtocol: "https",
+        HTMLAttributes: { rel: "noopener noreferrer nofollow", target: "_blank" },
+      },
+    }),
+    TextStyle, // the <span style="..."> mark that font size, font, and color are stored on
+    FontSize,
+    FontFamily,
+    Color,
+    Highlight.configure({ multicolor: true }),
+    TextAlign.configure({ types: ["heading", "paragraph"] }),
+    BlockFormat,
+    SearchHighlight,
+    Placeholder.configure({ placeholder: "Start writing your essay…" }),
+  ];
+}

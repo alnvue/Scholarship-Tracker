@@ -1,8 +1,9 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 
-const ALLOWED = new Set(["P", "DIV", "BR", "B", "STRONG", "I", "EM", "U", "H2", "H3", "UL", "OL", "LI", "BLOCKQUOTE"]);
+const ALLOWED = new Set(["P", "DIV", "BR", "B", "STRONG", "I", "EM", "U", "H2", "H3", "UL", "OL", "LI", "BLOCKQUOTE", "SPAN"]);
 const BLOCKS = new Set(["P", "DIV", "LI", "H1", "H2", "H3", "BLOCKQUOTE", "UL", "OL"]);
 const ALIGNS = ["left", "center", "right", "justify"];
+const SIZES = [10, 12, 14, 16, 18, 24, 32];
 
 function escapeHtml(text) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -38,6 +39,8 @@ function sanitizeHtml(html) {
         const el = document.createElement(tag.toLowerCase());
         const align = child.style ? child.style.textAlign : "";
         if (ALIGNS.includes(align)) el.style.textAlign = align;
+        const size = child.style ? child.style.fontSize : "";
+        if (tag === "SPAN" && /^\d+px$/.test(size)) el.style.fontSize = size;
 
         el.appendChild(clean(child));
         out.appendChild(el);
@@ -104,6 +107,7 @@ function locateEnd(spans, pos) {
 
 const RichEditor = forwardRef(function RichEditor({ docKey, html, text, onLoad, onChange, ui, theme, pageStyle, pageWidth }, ref) {
   const box = useRef(null);
+  const savedRange = useRef(null);
   const [active, setActive] = useState({});
 
   function snapshot() {
@@ -139,6 +143,7 @@ const RichEditor = forwardRef(function RichEditor({ docKey, html, text, onLoad, 
   function refreshActive() {
     const sel = window.getSelection();
     if (!box.current || !sel.rangeCount || !box.current.contains(sel.anchorNode)) return;
+    savedRange.current = sel.getRangeAt(0).cloneRange();
 
     setActive({
       bold: document.queryCommandState("bold"),
@@ -195,6 +200,43 @@ const RichEditor = forwardRef(function RichEditor({ docKey, html, text, onLoad, 
     box.current.focus();
     document.execCommand(command, false, value);
     refreshActive();  // <- add this line
+    emit();
+  }
+
+  // Changes the size of only the selected text
+  function setSize(px) {
+    box.current.focus();
+
+    // Put the selection back (the dropdown took focus away)
+    const sel = window.getSelection();
+    if (savedRange.current) {
+      sel.removeAllRanges();
+      sel.addRange(savedRange.current);
+    }
+
+    // The browser marks the selection with an old <font size="7"> tag...
+    document.execCommand("styleWithCSS", false, false);
+    document.execCommand("fontSize", false, "7");
+
+    // ...then each one is swapped for a <span> with the exact size
+    const spans = [];
+    for (const font of box.current.querySelectorAll('font[size="7"]')) {
+      const span = document.createElement("span");
+      span.style.fontSize = '${px}px';
+      span.append(...font.childNodes);
+      font.replaceWith(span);
+      spans.push(span);
+    }
+
+    // Keep the same words selected so you can keep formatting them
+    if (spans.length) {
+      const range = document.createRange();
+      range.setStartBefore(spans[0]);
+      range.setEndAfter(spans[spans.length - 1]);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+
     emit();
   }
 
@@ -260,6 +302,21 @@ const RichEditor = forwardRef(function RichEditor({ docKey, html, text, onLoad, 
         {tool("Heading", "Heading", () => run("formatBlock", "<h2>"))}
         {tool("Subheading", "Subheading", () => run("formatBlock", "<h3>"))}
         {tool("Normal", "Normal text", () => run("formatBlock", "<p>"))}
+                <select
+          title="Text size"
+          value=""
+          onChange={(e) => {
+            if (e.target.value) setSize(Number(e.target.value));
+          }}
+          style={{ ...ui.small, background: theme.card, color: theme.text }}
+        >
+          <option value="">Size</option>
+          {SIZES.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
         {tool("• List", "Bulleted list", () => run("insertUnorderedList"))}
         {tool("1. List", "Numbered list", () => run("insertOrderedList"))}
         {tool("Quote", "Quote", () => run("formatBlock", "<blockquote>"))}

@@ -1,5 +1,5 @@
 from datetime import date 
-from database import create_tables, add_scholarship, get_scholarships, update_status, get_upcoming_scholarships
+from database import STATUSES, create_tables, add_scholarship, get_scholarships, update_status, get_upcoming_scholarships
 
 def show_menu():
     print("\n--- Scholarship Tracker ---")
@@ -31,12 +31,11 @@ def update_flow():
     view_flow()
     scholarship_id = int(input("Enter the ID to Update: "))
 
-    print("1. Not Started")
-    print("2. In Progress")
-    print("3. Submitted")
+    for number, status in enumerate(STATUSES, start=1):
+        print(f"{number}. {status}")
     choice = input("New status: ")
 
-    statuses = {"1": "Not Started", "2": "In Progress", "3": "Submitted"}
+    statuses = {str(number): status for number, status in enumerate(STATUSES, start=1)}
 
     if choice in statuses:
         update_status(scholarship_id, statuses[choice])

@@ -221,3 +221,7 @@ __marimo__/
 
 # Local Database
 *.db
+
+# Scholarship Tracker: personal files attached to checklist items, and automatic database backups
+uploads/
+scholarships.backup-*.db

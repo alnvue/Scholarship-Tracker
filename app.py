@@ -1,126 +1,122 @@
 from flask import Flask, jsonify, request
 from flask_cors import CORS
+
 from database import (
+    STATUSES,
     create_tables,
-    get_scholarships,
+    list_scholarships_full,
+    get_scholarship,
+    find_duplicate,
     add_scholarship,
     update_scholarship,
     update_status,
+    get_status_history,
     delete_scholarship,
 )
-
+from validation import clean_scholarship
 from essays_db import create_essay_table
 from essays_routes import essays_bp
 from calendar_routes import calendar_bp
+from catalog_db import create_catalog_table
+from catalog_routes import catalog_bp
+from requirements_routes import requirements_bp, remove_file, MAX_UPLOAD_MB
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
 CORS(app)
 
 create_tables()
 create_essay_table()
+create_catalog_table()
 app.register_blueprint(essays_bp)
 app.register_blueprint(calendar_bp)
+app.register_blueprint(catalog_bp)
+app.register_blueprint(requirements_bp)
 
 
-def date_error(data):
-    deadline = data["deadline"]
-    open_date = data.get("open_date", "")
-    winner_date = data.get("winner_date", "")
-
-    if open_date and open_date > deadline:
-        return "The open date must be on or before the deadline."
-    if winner_date and winner_date < deadline:
-        return "The winner date must be on or after the deadline."
-    return None
+@app.errorhandler(413)
+def too_large(_error):
+    return jsonify({"error": f"That file is too big. The limit is {MAX_UPLOAD_MB} MB."}), 413
 
 
-def clean_link(link):
-    if link and not link.startswith(("http://", "https://")):
-        return ""
-    return link
+@app.route("/api/statuses", methods=["GET"])
+def list_statuses():
+    return jsonify(STATUSES)
 
 
 @app.route("/api/scholarships", methods=["GET"])
 def list_scholarships():
-    rows = get_scholarships()
+    return jsonify(list_scholarships_full())
 
-    scholarships = []
-    for s in rows:
-        scholarships.append({
-            "id": s[0],
-            "name": s[1],
-            "amount": s[2],
-            "deadline": s[3],
-            "requirements": s[4],
-            "status": s[5],
-            "submitted_date": s[6],
-            "provider": s[7],
-            "link": s[8],
-            "description": s[9],
-            "open_date": s[10],
-            "winner_date": s[11],
-        })
 
-    return jsonify(scholarships)
+@app.route("/api/scholarships/<int:scholarship_id>", methods=["GET"])
+def one_scholarship(scholarship_id):
+    scholarship = get_scholarship(scholarship_id)
+    if scholarship is None:
+        return jsonify({"error": "Scholarship not found."}), 404
+    scholarship["history"] = get_status_history(scholarship_id)
+    return jsonify(scholarship)
 
 
 @app.route("/api/scholarships", methods=["POST"])
 def create_scholarship():
-    data = request.get_json()
-
-    error = date_error(data)
+    data = request.get_json(silent=True)
+    values, error = clean_scholarship(data)
     if error:
         return jsonify({"error": error}), 400
 
-    add_scholarship(
-        data["name"],
-        float(data["amount"]),
-        data["deadline"],
-        data["requirements"],
-        provider=data.get("provider", ""),
-        link=clean_link(data.get("link", "")),
-        description=data.get("description", ""),
-        open_date=data.get("open_date", ""),
-        winner_date=data.get("winner_date", ""),
-    )
+    duplicate = find_duplicate(values["name"], values["provider"])
+    if duplicate and not data.get("allow_duplicate"):
+        return jsonify({
+            "error": f'"{duplicate["name"]}" from this sponsor is already in your tracker.',
+            "duplicate_id": duplicate["id"],
+        }), 409
 
-    return jsonify({"message": "Saved"}), 201
+    new_id = add_scholarship(
+        values.pop("name"), values.pop("amount"), values.pop("deadline"), values.pop("requirements"), **values
+    )
+    return jsonify({"message": "Saved", "id": new_id}), 201
 
 
 @app.route("/api/scholarships/<int:scholarship_id>", methods=["PUT"])
 def edit_scholarship(scholarship_id):
-    data = request.get_json()
+    if get_scholarship(scholarship_id) is None:
+        return jsonify({"error": "Scholarship not found."}), 404
 
-    error = date_error(data)
+    data = request.get_json(silent=True)
+    values, error = clean_scholarship(data)
     if error:
         return jsonify({"error": error}), 400
 
-    update_scholarship(
-        scholarship_id,
-        data["name"],
-        float(data["amount"]),
-        data["deadline"],
-        data["requirements"],
-        provider=data.get("provider", ""),
-        link=clean_link(data.get("link", "")),
-        description=data.get("description", ""),
-        open_date=data.get("open_date", ""),
-        winner_date=data.get("winner_date", ""),
-    )
+    duplicate = find_duplicate(values["name"], values["provider"], exclude_id=scholarship_id)
+    if duplicate and not data.get("allow_duplicate"):
+        return jsonify({
+            "error": f'"{duplicate["name"]}" from this sponsor is already in your tracker.',
+            "duplicate_id": duplicate["id"],
+        }), 409
 
+    update_scholarship(
+        scholarship_id, values.pop("name"), values.pop("amount"), values.pop("deadline"), values.pop("requirements"), **values
+    )
     return jsonify({"message": "Updated"})
 
 
 @app.route("/api/scholarships/<int:scholarship_id>/status", methods=["PUT"])
 def change_status(scholarship_id):
-    data = request.get_json()
-    update_status(scholarship_id, data["status"])
-    return jsonify({"message": "Updated"})
+    data = request.get_json(silent=True) or {}
+    try:
+        found = update_status(scholarship_id, data.get("status", ""))
+    except ValueError:
+        return jsonify({"error": f"Status must be one of: {', '.join(STATUSES)}."}), 400
+    if not found:
+        return jsonify({"error": "Scholarship not found."}), 404
+    return jsonify({"message": "Updated", "history": get_status_history(scholarship_id)})
 
 
 @app.route("/api/scholarships/<int:scholarship_id>", methods=["DELETE"])
 def remove_scholarship(scholarship_id):
-    delete_scholarship(scholarship_id)
+    for stored_file in delete_scholarship(scholarship_id):
+        remove_file(stored_file)
     return jsonify({"message": "Deleted"})
 
 

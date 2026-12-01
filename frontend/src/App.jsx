@@ -1,13 +1,16 @@
-import { useState, useLayoutEffect } from "react";
+import { useCallback, useState, useLayoutEffect } from "react";
 import "./theme.css";
+import "./scholarships/scholarships.css";
 import { Icon, PageHead, EmptyState } from "./Parts.jsx";
 import Dashboard from "./Dashboard.jsx";
 import MyScholarships from "./MyScholarships.jsx";
+import DatabasePage from "./scholarships/DatabasePage.jsx";
+import GlobalSearch from "./scholarships/GlobalSearch.jsx";
 import CalendarView from "./CalendarView.jsx";
 import Essays from "./Essays.jsx";
 import Settings, { THEMES, ThemeSwitcher } from "./Settings.jsx";
 import { makeStyles, THEME_VARS } from "./styles.js";
-import { useScholarships, loadSetting, saveSetting } from "./scholarshipUtils.js";
+import { useScholarships, useCatalog, loadSetting, saveSetting } from "./scholarshipUtils.js";
 
 const ui = makeStyles();
 
@@ -23,10 +26,6 @@ const VIEWS = [
 ];
 
 const SOON = {
-  database: {
-    icon: "database",
-    text: "Browse a shared directory of scholarships and add them to your tracker. This needs shared listings and accounts, which come next.",
-  },
   research: {
     icon: "search",
     text: "A workspace for notes on sponsors, past winners, and requirements.",
@@ -50,6 +49,12 @@ function App() {
   const [drawer, setDrawer] = useState(false);
 
   const { items, offline, reload } = useScholarships();
+  const catalog = useCatalog();
+
+  // What a page should open or search for when you arrive from somewhere else
+  const [focus, setFocus] = useState({ view: null, id: null });
+  const [query, setQuery] = useState({ view: null, q: "" });
+  const clearFocus = useCallback(() => setFocus({ view: null, id: null }), []);
 
   // Apply the theme before the page paints, and clear settings from the old theme system
   useLayoutEffect(() => {
@@ -62,11 +67,24 @@ function App() {
     }
   }, [theme]);
 
-  function go(id) {
+  function go(id, options = {}) {
     setView(id);
     saveSetting("view", id);
     setDrawer(false);
+    if (options.focusId != null) setFocus({ view: id, id: options.focusId });
+    // A search carried over from somewhere else applies once; plain navigation starts fresh
+    setQuery(options.q !== undefined ? { view: id, q: options.q } : { view: null, q: "" });
     window.scrollTo({ top: 0 });
+  }
+
+  function openFromSearch(kind, id) {
+    if (kind === "tracker") go("scholarships", { focusId: id });
+    else go("database", { focusId: id });
+  }
+
+  function openInTracker(id) {
+    reload();
+    go("scholarships", { focusId: id });
   }
 
   function chooseTheme(key) {
@@ -124,12 +142,39 @@ function App() {
           </button>
           <span className="crumb">{current.label}</span>
           <span className="spacer" />
+          <GlobalSearch items={items} listings={catalog.listings} onOpen={openFromSearch} onSearchPage={(page, q) => go(page, { q })} />
           <ThemeSwitcher compact value={theme} onChange={chooseTheme} />
         </header>
 
         <main className="page">
           {view === "dashboard" && <Dashboard items={items} offline={offline} onNavigate={go} />}
-          {view === "scholarships" && <MyScholarships items={items} offline={offline} reload={reload} />}
+          {view === "scholarships" && (
+            <MyScholarships
+              items={items}
+              offline={offline}
+              reload={() => {
+                reload();
+                catalog.reload();
+              }}
+              listings={catalog.listings}
+              focusId={focus.view === "scholarships" ? focus.id : null}
+              onFocusDone={clearFocus}
+              initialQuery={query.view === "scholarships" ? query.q : ""}
+              onNavigate={go}
+            />
+          )}
+          {view === "database" && (
+            <DatabasePage
+              listings={catalog.listings}
+              offline={catalog.offline}
+              reload={catalog.reload}
+              reloadTracker={reload}
+              initialQuery={query.view === "database" ? query.q : ""}
+              focusId={focus.view === "database" ? focus.id : null}
+              onFocusDone={clearFocus}
+              onOpenTracker={openInTracker}
+            />
+          )}
           {view === "calendar" && <CalendarView items={items} />}
           {view === "settings" && (
             <Settings themeKey={theme} onTheme={chooseTheme} onNavigate={go} />

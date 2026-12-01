@@ -2,7 +2,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from flask import Blueprint, Response, abort, request
 
-from database import get_scholarships
+from database import SUBMITTED_STATUSES, get_scholarships
 
 calendar_bp = Blueprint("calendar", __name__)
 
@@ -154,6 +154,6 @@ def one_calendar(scholarship_id):
 @calendar_bp.route("/api/calendar.ics")
 def all_calendar():
     today = date.today().isoformat()
-    rows = [row for row in get_scholarships() if row[5] != "Submitted" and (row[3] or "") >= today]
+    rows = [row for row in get_scholarships() if row[5] not in SUBMITTED_STATUSES and (row[3] or "") >= today]
 
     return calendar_response(rows, get_mode(), "scholarship-deadlines.ics")
