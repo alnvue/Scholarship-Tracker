@@ -18,7 +18,62 @@ function toneFor(s) {
   return "info";
 }
 
+// The Flask address calendar apps use directly (they don't go through the Vite dev server)
+const FEED_URL = "http://127.0.0.1:5000/api/calendar/feed.ics";
+
+function CalendarSync() {
+  const [copied, setCopied] = useState(false);
+
+  function copy() {
+    navigator.clipboard?.writeText(FEED_URL).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
+
+  return (
+    <div className="card cal-sync">
+      <div className="cal-sync-option">
+        <h3>Download a copy</h3>
+        <p className="muted-text">A one-time snapshot of your open deadlines, checklist due dates, and follow-ups. Download it again after changes.</p>
+        <div className="s-foot">
+          <a className="btn btn-sm" href={`${API_ROOT}/calendar.ics?mode=alarms`}>
+            Apple / Outlook (.ics)
+          </a>
+          <a className="btn btn-sm" href={`${API_ROOT}/calendar.ics?mode=events`}>
+            Google (.ics)
+          </a>
+        </div>
+      </div>
+      <div className="cal-sync-option">
+        <h3>Subscribe (one-way, stays up to date)</h3>
+        <p className="muted-text">
+          Your calendar app re-checks this address about every hour and shows changes from the tracker. Works in Apple Calendar and Outlook
+          on this computer while <code>python app.py</code> is running. Google Calendar can't reach an address on your own computer, so
+          use the download for Google until the app is online.
+        </p>
+        <div className="s-foot">
+          <a className="btn btn-sm btn-primary" href={FEED_URL.replace("http://", "webcal://")}>
+            Subscribe in my calendar app
+          </a>
+          <button className="btn btn-sm" onClick={copy}>
+            {copied ? "Copied" : "Copy address"}
+          </button>
+        </div>
+      </div>
+      <div className="cal-sync-option">
+        <h3>Two-way sync</h3>
+        <p className="muted-text">
+          Not available yet. Syncing changes both ways with Google or Outlook needs user accounts and sign-in with Google and Microsoft,
+          which are planned (see docs/next-steps-plan.md).
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function CalendarView({ items }) {
+  const [showSync, setShowSync] = useState(false);
   const [requirements, setRequirements] = useState([]);
   const signature = items.map((s) => `${s.id}:${s.status}:${s.req_done}/${s.req_total}`).join(",");
   useEffect(() => {
@@ -75,13 +130,12 @@ function CalendarView({ items }) {
   return (
     <>
       <PageHead title="Calendar" sub="Deadlines, requirement due dates, follow-ups, and announcements in one place.">
-        <a className="btn" href={`${API_ROOT}/calendar.ics?mode=alarms`}>
-          <Icon name="calendar" size={16} /> Apple / Outlook (.ics)
-        </a>
-        <a className="btn" href={`${API_ROOT}/calendar.ics?mode=events`}>
-          <Icon name="calendar" size={16} /> Google (.ics)
-        </a>
+        <button className="btn" onClick={() => setShowSync((v) => !v)} aria-expanded={showSync}>
+          <Icon name="calendar" size={16} /> Add to my calendar
+        </button>
       </PageHead>
+
+      {showSync && <CalendarSync />}
 
       <div className="cal-bar">
         <button className="btn btn-sm icon-btn" onClick={() => shift(-1)} aria-label="Previous month">

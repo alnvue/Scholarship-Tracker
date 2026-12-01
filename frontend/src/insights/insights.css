@@ -1,0 +1,102 @@
+/* ================= Notification bell ================= */
+.bell { position: relative; }
+.bell-btn { position: relative; }
+.bell-count {
+  position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px;
+  display: grid; place-items: center; border-radius: 999px; border: 2px solid var(--bg);
+  background: var(--danger); color: var(--on-danger); font-size: 0.68em; font-weight: 700; line-height: 1;
+}
+.bell-pop {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 60; width: min(380px, 92vw); max-height: 70vh; overflow-y: auto;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.28);
+}
+.bell-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--card); border-bottom: 1px solid var(--border); }
+.bell-empty { margin: 14px; }
+.bell-list { list-style: none; margin: 0; padding: 0; }
+.bell-list li { position: relative; border-bottom: 1px solid var(--border); }
+.bell-list li:last-child { border-bottom: 0; }
+.bell-list li.unread::before { content: ""; position: absolute; left: 6px; top: 18px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-text); }
+.bell-item { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 11px 36px 11px 18px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.bell-item:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.bell-kind { color: var(--text-2); font-size: 0.72em; letter-spacing: 0.04em; text-transform: uppercase; }
+.bell-title { font-weight: 550; font-size: 0.92em; }
+.unread .bell-title { font-weight: 650; }
+.bell-body { color: var(--text-2); font-size: 0.82em; }
+.bell-dismiss { position: absolute; top: 9px; right: 8px; padding: 4px; border: 0; border-radius: 6px; background: none; color: var(--text-2); cursor: pointer; }
+.bell-dismiss:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+
+/* ================= Settings ================= */
+.set-group { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 14px; padding: 0; border: 0; }
+.set-group legend { width: 100%; margin-bottom: 8px; }
+.set-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+code { padding: 1px 5px; border-radius: 4px; background: var(--bg-2); font-size: 0.9em; }
+
+/* ================= Charts (one hue: the theme accent) ================= */
+.barlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.barlist-row { display: grid; grid-template-columns: minmax(90px, 30%) 1fr auto; align-items: center; gap: 12px; font-size: 0.9em; }
+.barlist-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barlist-track { height: 10px; border-radius: 0 4px 4px 0; background: color-mix(in srgb, var(--accent-text) 14%, transparent); overflow: hidden; }
+.barlist-fill { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--accent-text); }
+.barlist-value { min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.barlist-sub { color: var(--text-2); font-weight: 400; font-size: 0.88em; }
+
+.colchart-tools { display: flex; justify-content: flex-end; margin: -6px 0 6px; font-size: 0.8em; }
+.colchart-body { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; padding-top: 20px; }
+.colchart-axis { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; color: var(--text-2); font-size: 0.72em; font-variant-numeric: tabular-nums; transform: translateY(0.5em); }
+.colchart-plot { position: relative; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--border); }
+.colchart-grid { position: absolute; left: 0; right: 0; height: 1px; background: color-mix(in srgb, var(--text) 8%, transparent); }
+.colchart-slot { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; outline: none; cursor: default; }
+.colchart-slot:focus-visible { box-shadow: inset 0 0 0 2px var(--accent-text); border-radius: 4px; }
+.colchart-slot.active { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.colchart-col { position: relative; z-index: 1; width: min(24px, 70%); border-radius: 4px 4px 0 0; background: var(--accent-text); }
+.colchart-cap { position: absolute; z-index: 2; font-size: 0.75em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.colchart-tip {
+  position: absolute; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 9px; white-space: nowrap;
+  background: var(--card); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); font-size: 0.78em; pointer-events: none;
+}
+.colchart-tip span { color: var(--text-2); }
+.colchart-labels { grid-column: 2; display: flex; gap: 2px; margin-top: 6px; }
+.colchart-labels span { flex: 1; text-align: center; color: var(--text-2); font-size: 0.7em; }
+.colchart-table { font-size: 0.88em; }
+
+/* ================= Dashboard ================= */
+.next-up { margin-bottom: 16px; }
+.next-list { list-style: none; margin: 0; padding: 0; }
+.next-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.next-list li:first-child { border-top: 0; padding-top: 0; }
+.ach-earned { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; padding: 0; }
+.ach-earned li { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: var(--bg-2); border: 1px solid var(--border); font-size: 0.8em; }
+.ach-earned svg { color: var(--accent-text); }
+.ach-next { display: flex; flex-direction: column; gap: 10px; }
+.ach-row { font-size: 0.88em; }
+.ach-row .progress { margin-top: 4px; }
+
+/* ================= Research Hub ================= */
+.hub-section { margin-bottom: 22px; }
+.hub-heading { margin: 0 0 10px; font-size: 0.8em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
+.hub-desc { margin: 0; color: var(--text-2); font-size: 0.9em; }
+.hub-notes { min-height: 0; }
+.hub-state { font-weight: 400; }
+.hub-domain { color: var(--text-2); font-size: 0.8em; }
+.hub-add { margin-bottom: 16px; }
+.s-card .badge { gap: 4px; flex: none; }
+
+/* ================= Calendar sync ================= */
+.cal-sync { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px; margin-bottom: 16px; }
+.cal-sync h3 { margin: 0 0 6px; font-size: 0.95em; }
+.cal-sync-option { display: flex; flex-direction: column; }
+.cal-sync-option .s-foot { margin-top: auto; }
+
+/* ================= Printing the Analytics page ================= */
+@media print {
+  .sidebar, .topbar, .page-actions, .colchart-tools, .scrim { display: none !important; }
+  .app { display: block; }
+  .card { break-inside: avoid; box-shadow: none; }
+  .main::before { display: none; }
+}
+
+@media (max-width: 700px) {
+  .barlist-row { grid-template-columns: 1fr auto; }
+  .barlist-track { grid-column: 1 / -1; grid-row: 2; }
+  .next-list li { flex-wrap: wrap; }
+}

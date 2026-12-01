@@ -1,11 +1,15 @@
 import { useCallback, useState, useLayoutEffect } from "react";
 import "./theme.css";
 import "./scholarships/scholarships.css";
-import { Icon, PageHead, EmptyState } from "./Parts.jsx";
+import { Icon, PageHead } from "./Parts.jsx";
 import Dashboard from "./Dashboard.jsx";
 import MyScholarships from "./MyScholarships.jsx";
 import DatabasePage from "./scholarships/DatabasePage.jsx";
 import GlobalSearch from "./scholarships/GlobalSearch.jsx";
+import NotificationBell from "./insights/NotificationBell.jsx";
+import AnalyticsPage from "./insights/AnalyticsPage.jsx";
+import ResearchHub from "./insights/ResearchHub.jsx";
+import "./insights/insights.css";
 import CalendarView from "./CalendarView.jsx";
 import Essays from "./Essays.jsx";
 import Settings, { THEMES, ThemeSwitcher } from "./Settings.jsx";
@@ -24,17 +28,6 @@ const VIEWS = [
   { id: "analytics", label: "Analytics", icon: "chart" },
   { id: "settings", label: "Settings", icon: "sliders" },
 ];
-
-const SOON = {
-  research: {
-    icon: "search",
-    text: "A workspace for notes on sponsors, past winners, and requirements.",
-  },
-  analytics: {
-    icon: "chart",
-    text: "Charts for your application pipeline, award totals, and deadlines by month.",
-  },
-};
 
 function App() {
   const [view, setView] = useState(() => {
@@ -55,6 +48,17 @@ function App() {
   const [focus, setFocus] = useState({ view: null, id: null });
   const [query, setQuery] = useState({ view: null, q: "" });
   const clearFocus = useCallback(() => setFocus({ view: null, id: null }), []);
+
+  // Clicking a push notification opens the app at /?scholarship=12. Show that scholarship.
+  useLayoutEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const id = Number(params.get("scholarship"));
+    if (id) {
+      setView("scholarships");
+      setFocus({ view: "scholarships", id });
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
 
   // Apply the theme before the page paints, and clear settings from the old theme system
   useLayoutEffect(() => {
@@ -143,6 +147,7 @@ function App() {
           <span className="crumb">{current.label}</span>
           <span className="spacer" />
           <GlobalSearch items={items} listings={catalog.listings} onOpen={openFromSearch} onSearchPage={(page, q) => go(page, { q })} />
+          <NotificationBell onOpenScholarship={(id) => go("scholarships", { focusId: id })} />
           <ThemeSwitcher compact value={theme} onChange={chooseTheme} />
         </header>
 
@@ -176,17 +181,10 @@ function App() {
             />
           )}
           {view === "calendar" && <CalendarView items={items} />}
+          {view === "analytics" && <AnalyticsPage itemsSignature={items.map((s) => `${s.id}:${s.status}:${s.req_done}`).join(",")} />}
+          {view === "research" && <ResearchHub />}
           {view === "settings" && (
             <Settings themeKey={theme} onTheme={chooseTheme} onNavigate={go} />
-          )}
-
-          {SOON[view] && (
-            <>
-              <PageHead title={current.label} />
-              <div className="card">
-                <EmptyState icon={SOON[view].icon} title="Coming soon" text={SOON[view].text} />
-              </div>
-            </>
           )}
 
           {/* Stays loaded so an unsaved essay survives switching pages */}

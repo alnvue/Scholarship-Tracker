@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { Icon, PageHead, EmptyState } from "./Parts.jsx";
 import { upcomingRequirements } from "./scholarships/api.js";
+import { BarList } from "./insights/Charts.jsx";
+import AchievementsPanel from "./insights/AchievementsPanel.jsx";
 import {
+  STATUSES,
   SUBMITTED_STATUSES,
   DECIDED_STATUSES,
   progressFor,
@@ -75,7 +78,10 @@ function Dashboard({ items, offline, onNavigate }) {
   const reqTotal = items.reduce((n, s) => n + (s.req_total || 0), 0);
   const reqDone = items.reduce((n, s) => n + (s.req_done || 0), 0);
   const tasks = buildTasks(items, requirements);
-  const awardedTotal = awarded.reduce((n, s) => n + (Number(s.award_amount ?? s.amount) || 0), 0);
+  const awardedTotal = awarded.reduce((n, s) => n + (Number(s.award_amount != null && s.award_amount !== "" ? s.award_amount : s.amount) || 0), 0);
+  const decided = items.filter((s) => DECIDED_STATUSES.includes(s.status));
+  const pipeline = STATUSES.map((st) => ({ label: st, value: items.filter((s) => s.status === st).length }));
+  const nextUp = tasks.slice(0, 3);
 
   const todo = items
     .filter((s) => !SUBMITTED_STATUSES.includes(s.status) && s.deadline && daysFromToday(s.deadline) >= 0)
@@ -115,13 +121,43 @@ function Dashboard({ items, offline, onNavigate }) {
         </div>
       ) : (
         <>
+          <div className="card next-up">
+            <div className="card-head">
+              <h2 className="card-title">What to do next</h2>
+              <button className="link-btn" onClick={() => onNavigate("analytics")}>
+                See analytics
+              </button>
+            </div>
+            {nextUp.length === 0 && <p className="muted-text">You're all caught up. Add a scholarship or check the Research Hub for new ones.</p>}
+            <ol className="next-list">
+              {nextUp.map((t) => {
+                const left = daysFromToday(t.date);
+                return (
+                  <li key={t.key}>
+                    <div className="row-main">
+                      <div className="row-title">{t.title}</div>
+                      <div className="row-sub">{t.sub}</div>
+                    </div>
+                    <span className={`badge t-${left < 0 ? "danger" : left <= 7 ? "warn" : "muted"}`}>
+                      {left < 0 ? "Overdue" : left === 0 ? "Today" : left === 1 ? "Tomorrow" : `In ${left} days`}
+                    </span>
+                    <button className="btn btn-sm" onClick={() => onNavigate("scholarships", { focusId: t.scholarshipId })}>
+                      Open
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+
           <div className="metrics">
-            <Metric label="Scholarships tracked" value={total} />
+            <Metric label="Scholarships researched" value={total} sub="In your tracker" />
             <Metric label="Active applications" value={active.length} sub="In progress" />
             <Metric label="Submitted" value={submitted.length} sub="Including decided" />
+            <Metric label="Completed applications" value={decided.length} sub="A decision came back" />
             <Metric label="Awarded" value={awarded.length} />
-            <Metric label="Potential award total" value={money(sum(undecided))} sub="Not yet awarded or declined" />
-            <Metric label="Awarded total" value={money(awardedTotal)} />
+            <Metric label="Potential funding" value={money(sum(undecided))} sub="Not yet awarded or declined" />
+            <Metric label="Secured funding" value={money(awardedTotal)} sub="From awarded scholarships" />
             <Metric
               label="Application completion"
               value={`${completion}%`}
@@ -135,6 +171,16 @@ function Dashboard({ items, offline, onNavigate }) {
               bar={reqTotal ? Math.round((reqDone / reqTotal) * 100) : 0}
               sub={reqTotal ? `${reqDone} of ${reqTotal} checklist items` : "Add checklists in My Scholarships"}
             />
+          </div>
+
+          <div className="cols">
+            <div className="card">
+              <div className="card-head">
+                <h2 className="card-title">Application pipeline</h2>
+              </div>
+              <BarList ariaLabel="Scholarships by status" items={pipeline} />
+            </div>
+            <AchievementsPanel signature={signature} />
           </div>
 
           <div className="cols">

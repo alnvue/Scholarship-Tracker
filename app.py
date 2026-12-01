@@ -20,6 +20,13 @@ from calendar_routes import calendar_bp
 from catalog_db import create_catalog_table
 from catalog_routes import catalog_bp
 from requirements_routes import requirements_bp, remove_file, MAX_UPLOAD_MB
+from settings_db import create_settings_table
+from notifications_db import create_notifications_table
+from achievements import create_achievements_table
+from resources_db import create_resources_table
+from reminders_routes import reminders_bp
+from insights_routes import insights_bp
+from reminders import start_scheduler
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
@@ -28,10 +35,16 @@ CORS(app)
 create_tables()
 create_essay_table()
 create_catalog_table()
+create_settings_table()
+create_notifications_table()
+create_achievements_table()
+create_resources_table()
 app.register_blueprint(essays_bp)
 app.register_blueprint(calendar_bp)
 app.register_blueprint(catalog_bp)
 app.register_blueprint(requirements_bp)
+app.register_blueprint(reminders_bp)
+app.register_blueprint(insights_bp)
 
 
 @app.errorhandler(413)
@@ -121,4 +134,10 @@ def remove_scholarship(scholarship_id):
 
 
 if __name__ == "__main__":
+    import os
+
+    # In debug mode Flask runs a watcher process plus the real server. Only the real server
+    # (WERKZEUG_RUN_MAIN=true) checks reminders, so they aren't sent twice.
+    if os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+        start_scheduler()
     app.run(debug=True)

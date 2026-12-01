@@ -225,3 +225,5 @@ __marimo__/
 # Scholarship Tracker: personal files attached to checklist items, and automatic database backups
 uploads/
 scholarships.backup-*.db
+# Push notification keys (private, created automatically)
+secrets/

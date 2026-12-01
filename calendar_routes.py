@@ -2,7 +2,8 @@ from datetime import date, datetime, timedelta, timezone
 
 from flask import Blueprint, Response, abort, request
 
-from database import SUBMITTED_STATUSES, get_scholarships
+from database import SUBMITTED_STATUSES, get_scholarships, list_scholarships_full
+from requirements_db import list_open_with_dates
 
 calendar_bp = Blueprint("calendar", __name__)
 
@@ -116,7 +117,50 @@ def get_mode():
     return mode if mode in ("alarms", "events") else "alarms"
 
 
-def calendar_response(rows, mode, filename):
+def extra_events(stamp, scholarship_id=None):
+    """Requirement due dates, follow-ups, and winner announcements."""
+    lines = []
+    scholarships = {s["id"]: s for s in list_scholarships_full()}
+
+    for s in scholarships.values():
+        if scholarship_id is not None and s["id"] != scholarship_id:
+            continue
+        link = s.get("link") or ""
+        if s.get("follow_up_date"):
+            try:
+                lines += make_event(
+                    f"scholarship-{s['id']}-followup@scholarship-tracker", stamp, date.fromisoformat(s["follow_up_date"]),
+                    f"Follow up: {s['name']}", "Your follow-up date from Scholarship Tracker.", link,
+                )
+            except ValueError:
+                pass
+        if s.get("winner_date") and s["status"] == "Submitted":
+            try:
+                lines += make_event(
+                    f"scholarship-{s['id']}-winners@scholarship-tracker", stamp, date.fromisoformat(s["winner_date"]),
+                    f"Winners announced: {s['name']}", "Check your email and the official page.", link,
+                )
+            except ValueError:
+                pass
+
+    for r in list_open_with_dates():
+        s = scholarships.get(r["scholarship_id"])
+        if s is None or s["status"] in SUBMITTED_STATUSES:
+            continue
+        if scholarship_id is not None and s["id"] != scholarship_id:
+            continue
+        try:
+            lines += make_event(
+                f"requirement-{r['id']}@scholarship-tracker", stamp, date.fromisoformat(r["due_date"]),
+                f"Due: {r['title']} ({s['name']})", f"Checklist item ({r['category']}) for {s['name']}.", s.get("link") or "",
+            )
+        except ValueError:
+            pass
+
+    return lines
+
+
+def calendar_response(rows, mode, filename, scholarship_id=None, subscription=False):
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     today = date.today()
 
@@ -126,20 +170,21 @@ def calendar_response(rows, mode, filename):
         "PRODID:-//Scholarship Tracker//EN",
         "CALSCALE:GREGORIAN",
         "METHOD:PUBLISH",
-        "X-WR-CALNAME:Scholarship deadlines",
+        "X-WR-CALNAME:Scholarship Tracker",
     ]
+    if subscription:
+        # Ask calendar apps to check for changes every hour
+        lines += ["REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"]
 
     for row in rows:
         lines += events_for(row, mode, stamp, today)
+    lines += extra_events(stamp, scholarship_id)
 
     lines.append("END:VCALENDAR")
     body = "\r\n".join(fold(line) for line in lines) + "\r\n"
 
-    return Response(
-        body,
-        mimetype="text/calendar",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    headers = {} if subscription else {"Content-Disposition": f'attachment; filename="{filename}"'}
+    return Response(body, mimetype="text/calendar", headers=headers)
 
 
 @calendar_bp.route("/api/scholarships/<int:scholarship_id>/calendar.ics")
@@ -148,12 +193,21 @@ def one_calendar(scholarship_id):
     if not rows:
         abort(404)
 
-    return calendar_response(rows, get_mode(), f"scholarship-{scholarship_id}-deadline.ics")
+    return calendar_response(rows, get_mode(), f"scholarship-{scholarship_id}-deadline.ics", scholarship_id=scholarship_id)
+
+
+def _open_rows():
+    today = date.today().isoformat()
+    return [row for row in get_scholarships() if row[5] not in SUBMITTED_STATUSES and (row[3] or "") >= today]
 
 
 @calendar_bp.route("/api/calendar.ics")
 def all_calendar():
-    today = date.today().isoformat()
-    rows = [row for row in get_scholarships() if row[5] not in SUBMITTED_STATUSES and (row[3] or "") >= today]
+    """A one-time download. Re-download it to pick up changes."""
+    return calendar_response(_open_rows(), get_mode(), "scholarship-deadlines.ics")
 
-    return calendar_response(rows, get_mode(), "scholarship-deadlines.ics")
+
+@calendar_bp.route("/api/calendar/feed.ics")
+def calendar_feed():
+    """A one-way subscription: calendar apps re-read this address on their own to stay up to date."""
+    return calendar_response(_open_rows(), get_mode(), "scholarship-tracker.ics", subscription=True)

@@ -1,0 +1,142 @@
+"""Automated checks for the Flask backend.
+
+Run from the Scholarship-Tracker folder:   python tests/test_backend.py
+It uses a brand-new temporary database and folders, so your real data is never touched.
+"""
+import io
+import os
+import shutil
+import sys
+import tempfile
+from datetime import date, timedelta
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WORK = tempfile.mkdtemp(prefix="scholarship-tests-")
+sys.path.insert(0, ROOT)
+os.chdir(WORK)  # the database file is created in the current folder, so this keeps it separate
+
+import app as app_module  # noqa: E402  (must come after changing folders)
+import push  # noqa: E402
+import requirements_routes  # noqa: E402
+from reminders import due_reminders, run_check  # noqa: E402
+
+requirements_routes.UPLOAD_DIR = os.path.join(WORK, "uploads")
+push.SECRETS_DIR = os.path.join(WORK, "secrets")
+push.PRIVATE_KEY_FILE = os.path.join(push.SECRETS_DIR, "vapid_private.pem")
+push.PUBLIC_KEY_FILE = os.path.join(push.SECRETS_DIR, "vapid_public.txt")
+
+client = app_module.app.test_client()
+results = {"pass": 0, "fail": 0}
+
+
+def check(condition, message):
+    results["pass" if condition else "fail"] += 1
+    print(("PASS  " if condition else "FAIL  ") + message)
+
+
+def day(offset):
+    return (date.today() + timedelta(days=offset)).isoformat()
+
+
+def new_scholarship(**fields):
+    data = {"name": "Test", "amount": 1000, "deadline": day(30), "requirements": "", **fields}
+    response = client.post("/api/scholarships", json=data)
+    assert response.status_code == 201, response.get_json()
+    return response.get_json()["id"]
+
+
+# ---------------- Scholarships, statuses, validation ----------------
+sid = new_scholarship(name="Alpha Award", provider="Alpha Org", amount="2,500", deadline=day(5))
+check(client.get(f"/api/scholarships/{sid}").get_json()["status"] == "Researched", "new scholarships start as Researched")
+check(client.post("/api/scholarships", json={"name": "alpha award", "provider": "ALPHA ORG", "amount": 1, "deadline": day(5)}).status_code == 409,
+      "duplicate name + sponsor is blocked")
+check(client.post("/api/scholarships", json={"name": "X", "amount": 1, "deadline": day(5), "link": "javascript:alert(1)"}).status_code == 400,
+      "unsafe links are rejected")
+check(client.put(f"/api/scholarships/{sid}/status", json={"status": "Bogus"}).status_code == 400, "unknown status is rejected")
+for status in ["In Progress", "Submitted"]:
+    client.put(f"/api/scholarships/{sid}/status", json={"status": status})
+history = [h["status"] for h in client.get(f"/api/scholarships/{sid}").get_json()["history"]]
+check(history == ["Researched", "In Progress", "Submitted"], "status history is recorded")
+
+# ---------------- Checklist and attachments ----------------
+items = client.post(f"/api/scholarships/{sid}/requirements", json={"title": "Two recommendation letters"}).get_json()
+check(items[0]["category"] == "Recommendation letter", "checklist type is guessed from the name")
+item_id = items[0]["id"]
+r = client.post(f"/api/requirements/{item_id}/attachment", data={"file": (io.BytesIO(b"%PDF test"), "letter.pdf")},
+                content_type="multipart/form-data")
+check(r.status_code == 200, "PDF attachment uploads")
+r = client.post(f"/api/requirements/{item_id}/attachment", data={"file": (io.BytesIO(b"<html>"), "x.html")},
+                content_type="multipart/form-data")
+check(r.status_code == 400, "HTML attachments are refused")
+
+# ---------------- Reminders ----------------
+rid = new_scholarship(name="Reminder Test", deadline=day(5))
+client.post(f"/api/scholarships/{rid}/requirements", json={"title": "Personal essay", "category": "Essay", "due_date": day(3)})
+client.post(f"/api/scholarships/{rid}/requirements", json={"title": "Letter from coach", "category": "Recommendation letter", "due_date": day(1)})
+client.post(f"/api/scholarships/{rid}/requirements", json={"title": "Transcript", "category": "Transcript", "due_date": day(0)})
+kinds = sorted({r["kind"] for r in due_reminders() if r["scholarship_id"] == rid})
+check(kinds == ["deadline", "essay", "recommendation", "requirement"], f"reminders cover deadlines, essays, letters, requirements ({kinds})")
+check(not any(r["scholarship_id"] == sid and r["kind"] == "deadline" for r in due_reminders()), "no deadline reminders for submitted applications")
+
+first = run_check()
+second = run_check()
+check(first > 0 and second == 0, f"running the check twice creates no duplicates ({first} then {second})")
+listing = client.get("/api/notifications").get_json()
+check(listing["unread"] >= first, "new reminders show as unread")
+client.post("/api/notifications/read-all")
+check(client.get("/api/notifications").get_json()["unread"] == 0, "mark all as read works")
+
+r = client.put("/api/settings/reminders", json={"offsets": [30, 7], "types": {"essays": False}})
+check(r.status_code == 200 and r.get_json()["settings"]["offsets"] == [30, 7], "reminder timing can be changed")
+check(not any(x["kind"] == "essay" for x in due_reminders()), "turning a reminder type off stops it")
+check(client.put("/api/settings/reminders", json={"offsets": [5]}).status_code == 400, "only the listed timing choices are allowed")
+client.put("/api/settings/reminders", json={"offsets": [14, 7, 3, 1, 0], "types": {"essays": True}})
+
+# Catch-up: 5 days left with points [14, 7, 3] falls in the 7-day point
+from reminders import _bucket  # noqa: E402
+check(_bucket(5, [14, 7, 3]) == 7 and _bucket(20, [14, 7]) is None and _bucket(0, [0]) == 0, "missed reminder points are caught up")
+
+# ---------------- Push ----------------
+status = client.get("/api/push/status").get_json()
+check("available" in status and (status["available"] or "pip install pywebpush" in status["reason"]), "push status explains what it needs")
+check(client.post("/api/push/subscribe", json={"subscription": {"endpoint": "http://not-https"}}).status_code == 400,
+      "invalid push subscriptions are refused")
+r = client.post("/api/push/test")
+check(r.status_code == 400 and r.get_json()["error"], "test push reports honestly when nothing can be sent")
+
+# ---------------- Achievements ----------------
+ach = client.get("/api/achievements").get_json()
+earned = {a["key"] for a in ach["items"] if a["earned"]}
+check({"first_added", "application_submitted"} <= earned, "achievements are earned from real data")
+client.put("/api/settings/preferences", json={"achievements": False})
+check(client.get("/api/achievements").get_json()["enabled"] is False, "achievements can be turned off")
+client.put("/api/settings/preferences", json={"achievements": True})
+
+# ---------------- Analytics and report ----------------
+client.put(f"/api/scholarships/{sid}/status", json={"status": "Awarded"})
+totals = client.get("/api/analytics").get_json()["totals"]
+check(totals["awarded"] == 1 and totals["secured_funding"] == 2500 and totals["award_rate"] == 100, "analytics totals are correct")
+csv_text = client.get("/api/reports/scholarships.csv").get_data(as_text=True)
+check("Alpha Award" in csv_text and "Reminder Test" in csv_text, "CSV report includes every scholarship")
+new_scholarship(name="=HYPERLINK(evil)", deadline=day(9))
+check("'=HYPERLINK" in client.get("/api/reports/scholarships.csv").get_data(as_text=True), "CSV report blocks spreadsheet formulas")
+
+# ---------------- Research Hub ----------------
+hub = client.get("/api/resources").get_json()
+check(len(hub["items"]) >= 10 and all(i["url"].startswith("https://") for i in hub["items"]), "Research Hub has official https links")
+builtin = hub["items"][0]
+client.put(f"/api/resources/{builtin['id']}", json={"notes": "Check monthly", "url": "https://evil.example"})
+after = next(i for i in client.get("/api/resources").get_json()["items"] if i["id"] == builtin["id"])
+check(after["notes"] == "Check monthly" and after["url"] == builtin["url"], "built-in links can't be changed, notes can")
+check(client.delete(f"/api/resources/{builtin['id']}").status_code == 400, "built-in resources can't be deleted")
+
+# ---------------- Calendar ----------------
+ics = client.get("/api/calendar/feed.ics")
+body = ics.get_data(as_text=True)
+check(ics.status_code == 200 and "REFRESH-INTERVAL" in body and "Content-Disposition" not in ics.headers, "subscription feed works")
+check("Due: Personal essay" in body, "calendar includes requirement due dates")
+
+print(f"\n{results['pass']} passed, {results['fail']} failed")
+os.chdir(ROOT)
+shutil.rmtree(WORK, ignore_errors=True)
+sys.exit(1 if results["fail"] else 0)

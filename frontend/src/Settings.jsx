@@ -1,4 +1,5 @@
 import { PageHead } from "./Parts.jsx";
+import { RemindersCard, PushCard, AchievementsCard } from "./insights/SettingsCards.jsx";
 
 export const THEMES = [
   { key: "light", name: "Light" },
@@ -52,7 +53,7 @@ export function ThemeSwitcher({ value, onChange, compact }) {
 function Settings({ themeKey, onTheme, onNavigate }) {
   return (
     <>
-      <PageHead title="Settings" sub="Your theme is saved in this browser." />
+      <PageHead title="Settings" sub="Theme, reminders, notifications, and achievements." />
 
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="card-head">
@@ -60,6 +61,10 @@ function Settings({ themeKey, onTheme, onNavigate }) {
         </div>
         <ThemeSwitcher value={themeKey} onChange={onTheme} />
       </div>
+
+      <RemindersCard />
+      <PushCard />
+      <AchievementsCard />
 
       <div className="card">
         <div className="card-head">
