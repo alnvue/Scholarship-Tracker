@@ -7,7 +7,6 @@ import CalendarView from "./CalendarView.jsx";
 import Essays from "./Essays.jsx";
 import Settings, { THEMES, ThemeSwitcher } from "./Settings.jsx";
 import { makeStyles, THEME_VARS } from "./styles.js";
-import { FONTS, loadTypography, saveTypography } from "./typography.js";
 import { useScholarships, loadSetting, saveSetting } from "./scholarshipUtils.js";
 
 const ui = makeStyles();
@@ -49,7 +48,6 @@ function App() {
   });
   const [collapsed, setCollapsed] = useState(() => loadSetting("sidebar", "open") === "collapsed");
   const [drawer, setDrawer] = useState(false);
-  const [typography, setTypography] = useState(loadTypography);
 
   const { items, offline, reload } = useScholarships();
 
@@ -82,25 +80,10 @@ function App() {
     saveSetting("sidebar", next ? "collapsed" : "open");
   }
 
-  function changeTypography(next) {
-    setTypography(next);
-    saveTypography(next);
-  }
-
-  const contentWidth = typography.width >= 960 ? typography.width : 1120;
   const current = VIEWS.find((v) => v.id === view);
 
-  const appStyle = {
-    "--font": FONTS[typography.font] || FONTS["Sans-serif"],
-    "--fs": `${typography.size}px`,
-    "--lh": typography.lineHeight,
-    "--ls": `${typography.letterSpacing}px`,
-    "--ws": `${typography.wordSpacing}px`,
-    "--content-w": `${contentWidth}px`,
-  };
-
   return (
-    <div className={`app${collapsed ? " collapsed" : ""}${drawer ? " drawer-open" : ""}`} style={appStyle}>
+    <div className={`app${collapsed ? " collapsed" : ""}${drawer ? " drawer-open" : ""}`}>
       <aside className="sidebar" aria-label="Main navigation">
         <div className="sb-brand">
           <div className="brand-mark">
@@ -149,7 +132,7 @@ function App() {
           {view === "scholarships" && <MyScholarships items={items} offline={offline} reload={reload} />}
           {view === "calendar" && <CalendarView items={items} />}
           {view === "settings" && (
-            <Settings themeKey={theme} onTheme={chooseTheme} typography={typography} onTypography={changeTypography} />
+            <Settings themeKey={theme} onTheme={chooseTheme} onNavigate={go} />
           )}
 
           {SOON[view] && (

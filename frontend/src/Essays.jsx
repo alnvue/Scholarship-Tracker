@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useDeferredValue } from "react";
 import {
   MAIN_THEMES,
   wordCount,
@@ -9,6 +9,7 @@ import {
   pickFixes,
 } from "./textTools.js";
 import RichEditor from "./RichEditor.jsx";
+import { FONTS, PAGE_WIDTHS, LINE_SPACINGS, DEFAULT_TYPOGRAPHY, loadTypography, saveTypography, pageStyle } from "./typography.js";
 
 const API = "http://127.0.0.1:5000/api/essays";
 const SCHOLARSHIP_API = "http://127.0.0.1:5000/api/scholarships";
@@ -30,7 +31,17 @@ function Essays({ theme, ui }) {
   const [prompt, setPrompt] = useState("");
   const [limit, setLimit] = useState("");
 
+  const [tab, setTab] = useState("library");
+  const [typography, setTypography] = useState(loadTypography);
+  const [showText, setShowText] = useState(false);
+
   const editorRef = useRef(null);
+
+  function changeTypography(key, value) {
+    const next = key === null ? DEFAULT_TYPOGRAPHY : { ...typography, [key]: value };
+    setTypography(next);
+    saveTypography(next);
+  }
 
   function loadEssays() {
     fetch(API)
@@ -65,6 +76,7 @@ function Essays({ theme, ui }) {
     setCurrent(copy);
     setSaved(copy);
     setDocKey((k) => k + 1);
+    setTab("document");
   }
 
   function newEssay() {
@@ -73,6 +85,7 @@ function Essays({ theme, ui }) {
     setCurrent(BLANK);
     setSaved(BLANK);
     setDocKey((k) => k + 1);
+    setTab("document");
   }
 
   // The editor reports its text and formatting through these two
@@ -183,7 +196,9 @@ function Essays({ theme, ui }) {
 
   // ----- Current essay analysis -----
   const words = wordCount(current.content);
-  const issues = useMemo(() => checkText(current.content), [current.content]);
+    // The writing check runs after you pause typing, so typing stays fast
+  const checkedText = useDeferredValue(current.content);
+  const issues = useMemo(() => checkText(checkedText), [checkedText]);
   const fixes = useMemo(() => pickFixes(issues), [issues]);
 
   function fixIssue(issue) {
@@ -222,6 +237,17 @@ function Essays({ theme, ui }) {
         </div>
       )}
 
+      <div className="doc-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === "library"} className={tab === "library" ? "active" : ""} onClick={() => setTab("library")}>
+          Library
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "document"} className={tab === "document" ? "active" : ""} onClick={() => setTab("document")}>
+          Document{current.title ? `: ${current.title}` : ""}
+          {dirty && <span style={{ color: "var(--warn)" }}> •</span>}
+        </button>
+      </div>
+
+      <div hidden={tab !== "library"}>
       {/* ---------- Suggest an essay for a prompt ---------- */}
       <div style={ui.card}>
         <h2 style={{ fontSize: "1.3em", marginTop: 0 }}>Find an essay for a prompt</h2>
@@ -307,6 +333,10 @@ function Essays({ theme, ui }) {
         ))}
       </div>
 
+      </div>
+
+      {/* Stays mounted so the editor keeps its text when you switch tabs */}
+      <div hidden={tab !== "document"}>
       {/* ---------- Editor ---------- */}
       <div style={ui.card}>
         <h2 style={{ fontSize: "1.3em", marginTop: 0 }}>
@@ -351,6 +381,86 @@ function Essays({ theme, ui }) {
           <button type="button" style={ui.small} onClick={addCustomTag}>Add</button>
         </div>
 
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
+          <button type="button" style={ui.small} onClick={() => setShowText((v) => !v)} aria-expanded={showText}>
+            {showText ? "Hide text settings" : "Text settings"}
+          </button>
+        </div>
+
+        {showText && (
+          <div className="doc-settings">
+            <div className="field">
+              <span className="field-label">Font</span>
+              <div className="segmented" role="group" aria-label="Font" style={{ alignSelf: "flex-start" }}>
+                {Object.keys(FONTS).map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className={typography.font === name ? "active" : ""}
+                    style={{ fontFamily: FONTS[name] }}
+                    onClick={() => changeTypography("font", name)}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="field">
+              <span className="field-label">Page width</span>
+              <div className="segmented" role="group" aria-label="Page width" style={{ alignSelf: "flex-start" }}>
+                {PAGE_WIDTHS.map(([name, value]) => (
+                  <button key={name} type="button" className={typography.width === value ? "active" : ""} onClick={() => changeTypography("width", value)}>
+                    {name}
+                  </button>
+                ))}
+              </div>
+
+              <div className="field">
+                <span className="field-label">Line spacing</span>
+                <div className="segmented" role="group" aria-label="Line spacing" style={{ alignSelf: "flex-start" }}>
+                  {LINE_SPACINGS.map(([name, value]) => (
+                    <button
+                    key={name}
+                    type="button"
+                    className={typography.lineHeight === value ? "active" : ""}
+                    onClick={() => changeTypography("lineHeight", value)}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+            </div>
+            {[
+              ["Text size", "size", 12, 24, 1, "px"],
+              ["Letter spacing", "letterSpacing", 0, 3, 0.5, "px"],
+              ["Word spacing", "wordSpacing", 0, 10, 1, "px"],
+            ].map(([label, key, min, max, step, unit]) => (
+              <label className="field" key={key}>
+                <span className="field-label">
+                  {label}: {typography[key]}
+                  {unit}
+                </span>
+                <input
+                  className="range"
+                  type="range"
+                  min={min}
+                  max={max}
+                  step={step}
+                  value={typography[key]}
+                  onChange={(e) => changeTypography(key, Number(e.target.value))}
+                />
+              </label>
+            ))}
+            <div>
+              <button type="button" className="btn btn-sm" onClick={() => changeTypography(null)}>
+                Reset text settings
+              </button>
+            </div>
+          </div>
+        )}
+
         <RichEditor
           ref={editorRef}
           docKey={docKey}
@@ -360,6 +470,8 @@ function Essays({ theme, ui }) {
           onChange={handleEditorChange}
           ui={ui}
           theme={theme}
+          pageStyle={pageStyle(typography)}
+          pageWidth={typography.width}
         />
 
         <p style={{ margin: "10px 0 12px", fontSize: "0.9em" }}>
@@ -412,6 +524,7 @@ function Essays({ theme, ui }) {
         <p style={{ fontSize: "0.8em", opacity: 0.7, marginBottom: 0 }}>
           This is a simple rule-based checker, not a full grammar tool. Your browser's red squiggles also work in the editor.
         </p>
+      </div>
       </div>
     </div>
   );

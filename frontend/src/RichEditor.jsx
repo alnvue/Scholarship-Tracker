@@ -102,7 +102,7 @@ function locateEnd(spans, pos) {
   return last;
 }
 
-const RichEditor = forwardRef(function RichEditor({ docKey, html, text, onLoad, onChange, ui, theme }, ref) {
+const RichEditor = forwardRef(function RichEditor({ docKey, html, text, onLoad, onChange, ui, theme, pageStyle, pageWidth }, ref) {
   const box = useRef(null);
   const [active, setActive] = useState({});
 
@@ -135,21 +135,23 @@ const RichEditor = forwardRef(function RichEditor({ docKey, html, text, onLoad, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docKey]);
 
-  // Highlight Bold / Italic / Underline when the cursor is in formatted text
+    // Checks whether the cursor is in bold, italic, or underlined text
+  function refreshActive() {
+    const sel = window.getSelection();
+    if (!box.current || !sel.rangeCount || !box.current.contains(sel.anchorNode)) return;
+
+    setActive({
+      bold: document.queryCommandState("bold"),
+      italic: document.queryCommandState("italic"),
+      underline: document.queryCommandState("underline"),
+    });
+  }
+
+  // Check again every time the cursor moves
   useEffect(() => {
-    function update() {
-      const sel = window.getSelection();
-      if (!box.current || !sel.rangeCount || !box.current.contains(sel.anchorNode)) return;
-
-      setActive({
-        bold: document.queryCommandState("bold"),
-        italic: document.queryCommandState("italic"),
-        underline: document.queryCommandState("underline"),
-      });
-    }
-
-    document.addEventListener("selectionchange", update);
-    return () => document.removeEventListener("selectionchange", update);
+    document.addEventListener("selectionchange", refreshActive);
+    return () => document.removeEventListener("selectionchange", refreshActive);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function rangeFor(start, end) {
@@ -192,6 +194,7 @@ const RichEditor = forwardRef(function RichEditor({ docKey, html, text, onLoad, 
   function run(command, value) {
     box.current.focus();
     document.execCommand(command, false, value);
+    refreshActive();  // <- add this line
     emit();
   }
 
@@ -268,27 +271,20 @@ const RichEditor = forwardRef(function RichEditor({ docKey, html, text, onLoad, 
         {tool("Clear", "Clear formatting", () => run("removeFormat"))}
       </div>
 
-      <div
-        ref={box}
-        className="rte"
-        contentEditable
-        suppressContentEditableWarning
-        spellCheck={true}
-        data-placeholder="Write or paste your essay here..."
-        onInput={emit}
-        onPaste={handlePaste}
-        onDrop={(e) => e.preventDefault()}
-        style={{
-          minHeight: 340,
-          padding: 12,
-          overflow: "auto",
-          resize: "vertical",
-          boxSizing: "border-box",
-          background: theme.card,
-          color: theme.text,
-          border: `1px solid ${theme.border}`,
-        }}
-      />
+      <div className="doc-desk">
+        <div
+          ref={box}
+          className="rte doc-page"
+          contentEditable
+          suppressContentEditableWarning
+          spellCheck={true}
+          data-placeholder="Write or paste your essay here..."
+          onInput={emit}
+          onPaste={handlePaste}
+          onDrop={(e) => e.preventDefault()}
+          style={{ ...pageStyle, maxWidth: pageWidth }}
+        />
+      </div>
     </div>
   );
 });
