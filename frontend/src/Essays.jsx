@@ -282,7 +282,8 @@ function Essays() {
         />
 
         <div className="doc-stats" aria-live="polite">
-          {words} words · {draft.content.length} characters · {sentenceCount(draft.content)} sentences
+          {words} {words === 1 ? "word" : "words"} · {draft.content.length} characters · {sentenceCount(draft.content)}{" "}
+          {sentenceCount(draft.content) === 1 ? "sentence" : "sentences"}
           {limitNum > 0 && <span className={words > limitNum ? "over" : "under"}> · {limitNote(words, limitNum)}</span>}
         </div>
 

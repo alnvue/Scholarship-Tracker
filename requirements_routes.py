@@ -77,6 +77,10 @@ def add_item(scholarship_id):
     if error:
         return jsonify({"error": error}), 400
 
+    # Nothing picked? Guess from the name: "Two recommendation letters" -> Recommendation letter
+    if values["category"] == "Other":
+        values["category"] = reqs.guess_category(values["title"])
+
     reqs.add(scholarship_id, values["title"], values["category"], values["due_date"], values["notes"])
     return jsonify(reqs.list_for(scholarship_id)), 201
 

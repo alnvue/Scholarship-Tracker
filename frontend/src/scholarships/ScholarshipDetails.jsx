@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "../Parts.jsx";
 import { STATUSES, statusTone, formatDate, money, progressFor, windowStatus } from "../scholarshipUtils.js";
 import { getScholarship, setStatus, updateScholarship } from "./api.js";
@@ -39,6 +39,10 @@ export default function ScholarshipDetails({ scholarship: s, initialTab = "overv
   const [history, setHistory] = useState([]);
   const [error, setError] = useState("");
   const [award, setAward] = useState({ amount: s.award_amount ?? "", notes: s.award_notes ?? "" });
+  // Every change made in this window. Each save sends all of them, so a quick second save
+  // can't undo the first one before the list has refreshed.
+  const edits = useRef({});
+  const [followUp, setFollowUp] = useState(s.follow_up_date || "");
 
   useEffect(() => {
     getScholarship(s.id)
@@ -62,7 +66,10 @@ export default function ScholarshipDetails({ scholarship: s, initialTab = "overv
     }
   }
 
-  const save = (changes) => run(updateScholarship(s.id, payloadFrom(s, changes)));
+  function save(changes) {
+    edits.current = { ...edits.current, ...changes };
+    return run(updateScholarship(s.id, payloadFrom(s, edits.current)));
+  }
   const w = windowStatus(s);
   const progress = progressFor(s);
 
@@ -138,7 +145,15 @@ export default function ScholarshipDetails({ scholarship: s, initialTab = "overv
             <div className="form-grid">
               <label className="field">
                 <span className="field-label">Follow-up date</span>
-                <input className="input" type="date" value={s.follow_up_date || ""} onChange={(e) => save({ follow_up_date: e.target.value })} />
+                <input
+                  className="input"
+                  type="date"
+                  value={followUp}
+                  onChange={(e) => {
+                    setFollowUp(e.target.value);
+                    save({ follow_up_date: e.target.value });
+                  }}
+                />
                 <span className="field-hint">A reminder to check in, e.g. after submitting. Shows on the dashboard and calendar.</span>
               </label>
             </div>

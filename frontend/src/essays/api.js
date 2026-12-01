@@ -1,5 +1,7 @@
 // Every request the Materials Library makes to the Flask server lives here
-const BASE = "http://127.0.0.1:5000/api";
+import { API_ROOT } from "../scholarshipUtils.js";
+
+const BASE = API_ROOT;
 
 async function request(path, options = {}) {
   let response;

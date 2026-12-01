@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 
-export const API_ROOT = "http://127.0.0.1:5000/api";
+// Vite forwards /api to Flask (see vite.config.js), so requests stay on the app's own address
+export const API_ROOT = "/api";
 export const API = `${API_ROOT}/scholarships`;
 
 // The five stages of an application, in order. Every page uses these, so labels stay consistent.
