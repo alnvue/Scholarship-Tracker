@@ -44,9 +44,9 @@ function Appearance({ theme, ui, themes, themeName, customAccent, onTheme, onAcc
       <div style={ui.card}>
         <h2 style={{ fontSize: "1.3em", marginTop: 0 }}>Text</h2>
 
-        {theme.scene && (
+                {theme.scene && (
           <p style={{ marginTop: 0 }}>
-            The pixel themes use their own pixel font for the page. The preview below still shows your chosen font. Switch to Light, Dark, Ocean, Forest, or Sunset to use these settings across the app.
+            ... the note about pixel themes ...
           </p>
         )}
 

@@ -14,7 +14,7 @@ const API = "http://127.0.0.1:5000/api/essays";
 const SCHOLARSHIP_API = "http://127.0.0.1:5000/api/scholarships";
 
 const BLANK = { id: null, title: "", themes: [], content: "", html: "" };
-const TYPE_COLORS = { spelling: "#c62828", grammar: "#d9531e", style: "#b26a00" };
+const TYPE_COLORS = { spelling: "var(--danger)", grammar: "var(--warn)", style: "var(--info)" };
 
 function Essays({ theme, ui }) {
   const [essays, setEssays] = useState([]);
@@ -217,7 +217,7 @@ function Essays({ theme, ui }) {
   return (
     <div>
       {offline && (
-        <div style={{ background: "#c62828", color: "#ffffff", padding: 12, marginBottom: 16, borderRadius: 6 }}>
+        <div style={{ background: "var(--danger)", color: "var(--on-danger)", padding: 12, marginBottom: 16, borderRadius: 6 }}>
           Can't reach Flask. Start it with: python app.py
         </div>
       )}
@@ -311,7 +311,7 @@ function Essays({ theme, ui }) {
       <div style={ui.card}>
         <h2 style={{ fontSize: "1.3em", marginTop: 0 }}>
           {current.id === null ? "New essay" : "Edit essay"}
-          {dirty && <span style={{ fontSize: "0.7em", marginLeft: 8, color: "#d9531e" }}>unsaved changes</span>}
+          {dirty && <span style={{ fontSize: "0.7em", marginLeft: 8, color: "var(--warn)" }}>unsaved changes</span>}
         </h2>
 
         <input
@@ -365,12 +365,12 @@ function Essays({ theme, ui }) {
         <p style={{ margin: "10px 0 12px", fontSize: "0.9em" }}>
           {words} words · {current.content.length} characters · {sentenceCount(current.content)} sentences
           {limitNum > 0 && (
-            <span style={{ color: words > limitNum ? "#c62828" : "#2e7d32" }}> · {limitNote(words, limitNum)}</span>
+            <span style={{ color: words > limitNum ? "var(--danger)" : "var(--ok)" }}> · {limitNote(words, limitNum)}</span>
           )}
         </p>
 
         <button style={ui.primary} onClick={saveEssay}>Save essay</button>{" "}
-        <button style={{ ...ui.small, color: "#c62828", padding: "8px 16px" }} onClick={deleteEssay}>
+        <button style={{ ...ui.small, color: "var(--danger)", padding: "8px 16px" }} onClick={deleteEssay}>
           Delete
         </button>
       </div>

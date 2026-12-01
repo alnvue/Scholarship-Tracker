@@ -94,15 +94,16 @@ def update_status(scholarship_id, new_status):
     conn = sqlite3.connect("scholarships.db")
     cursor = conn.cursor()
 
-    if new_status == "Submitted":
-        submitted_date = date.today().isoformat()
+    if new_status in ("Submitted", "Awarded", "Not Selected"):
+        cursor.execute(
+            "UPDATE scholarships SET status = ?, submitted_date = COALESCE(submitted_date, ?) WHERE id = ?",
+            (new_status, date.today().isoformat(), scholarship_id),
+        )
     else:
-        submitted_date = None
-
-    cursor.execute(
-        "UPDATE scholarships SET status = ?, submitted_date = ? WHERE id = ?",
-        (new_status, submitted_date, scholarship_id),
-    )
+        cursor.execute(
+            "UPDATE scholarships SET status = ?, submitted_date = NULL WHERE id = ?",
+            (new_status, scholarship_id),
+        )
 
     conn.commit()
     conn.close()

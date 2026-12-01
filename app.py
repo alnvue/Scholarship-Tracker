@@ -9,10 +9,17 @@ from database import (
     delete_scholarship,
 )
 
+from essays_db import create_essay_table
+from essays_routes import essays_bp
+from calendar_routes import calendar_bp
+
 app = Flask(__name__)
 CORS(app)
 
 create_tables()
+create_essay_table()
+app.register_blueprint(essays_bp)
+app.register_blueprint(calendar_bp)
 
 
 def date_error(data):
