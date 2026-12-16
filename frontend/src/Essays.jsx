@@ -45,6 +45,7 @@ function Essays() {
   const [limit, setLimit] = useState("");
   const [customTag, setCustomTag] = useState("");
   const [pageWidth, setPageWidth] = useState(loadPageWidth);
+  const [toast, setToast] = useState(0); // goes up with each "Saved!" pop-up; 0 means hidden
   const editorRef = useRef(null);
 
   // Put a saved essay into the list (or replace its old copy), newest first
@@ -69,6 +70,25 @@ function Essays() {
       .then((data) => setScholarships(Array.isArray(data) ? data : []))
       .catch(() => {});
   }, []);
+
+  // Hide the "Saved!" pop-up after a moment
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(0), 2000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  // The Save button and Ctrl+S. Autosave stays quiet, so the pop-up only answers a save you asked for.
+  async function saveNow() {
+    const alreadySaved = doc.status === "saved" && draft.id !== null;
+    if (!alreadySaved) {
+      const wasSaving = doc.status === "saving";
+      if (!(await doc.save())) return;
+      // An autosave was already running, so save again to include anything typed since it started
+      if (wasSaving && !(await doc.save())) return;
+    }
+    setToast((n) => n + 1);
+  }
 
   // ----- Opening, creating, renaming, duplicating, deleting -----
 
@@ -215,8 +235,8 @@ function Essays() {
               <button
                 className="btn btn-sm"
                 title="Save now (Ctrl+S)"
-                onClick={doc.save}
-                disabled={!doc.dirty || !draft.title.trim() || doc.status === "saving"}
+                onClick={saveNow}
+                disabled={!draft.title.trim() || doc.status === "saving"}
               >
                 Save
               </button>
@@ -276,7 +296,7 @@ function Essays() {
           html={draft.html || textToHtml(draft.content)}
           onLoad={doc.editorLoaded}
           onChange={doc.editorChanged}
-          onSaveShortcut={doc.save}
+          onSaveShortcut={saveNow}
           pageWidth={pageWidth}
           onPageWidth={changePageWidth}
         />
@@ -295,6 +315,14 @@ function Essays() {
           onFix={(issue) => checkIsCurrent && editorRef.current?.replaceRanges([issue])}
           onFixAll={() => checkIsCurrent && editorRef.current?.replaceRanges(fixes)}
         />
+      </div>
+
+      <div className="save-toast-area" role="status">
+        {toast > 0 && (
+          <div key={toast} className="save-toast">
+            Saved!
+          </div>
+        )}
       </div>
     </div>
   );

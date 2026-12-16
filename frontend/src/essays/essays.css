@@ -35,6 +35,20 @@
 .save-status.s-error { color: var(--danger); }
 .save-status.s-error::before, .save-status.s-needs-title::before { background: var(--danger); }
 
+/* "Saved!" pop-up */
+.save-toast-area { position: fixed; left: 0; right: 0; bottom: 28px; z-index: 90; display: flex; justify-content: center; pointer-events: none; }
+.save-toast {
+  display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px;
+  border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--text);
+  box-shadow: var(--shadow); font-weight: 600; animation: save-toast 2s ease both;
+}
+.save-toast::before { content: "✓"; color: var(--ok); }
+@keyframes save-toast {
+  0% { opacity: 0; transform: translateY(10px); }
+  10%, 85% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+
 .doc-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
 .chip {
   padding: 4px 11px; border: 1px solid var(--border); border-radius: 999px;
