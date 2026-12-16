@@ -8,6 +8,9 @@ Full-stack scholarship management application built with React, Python (Flask), 
 ![Dark theme](screenshot/dark.png)
 ![Ocean theme](screenshot/ocean.png)
 ![Forest theme](screenshot/forest.png)
+![Profile](screenshot/Scholarship%20Tracker%20Profile.png)
+![Shop banners](screenshot/Scholarship%20Tracker%20Shop%20PT%201.png)
+![Shop picture borders](screenshot/Scholarship%20Tracker%20Shop%20PT%202.png)
 
 ## Features
 
@@ -26,6 +29,8 @@ Full-stack scholarship management application built with React, Python (Flask), 
 - Dashboard with "What to do next", an application pipeline, funding totals, and completion
 - Analytics: researched, started, submitted, and awarded counts, award rate, potential and awarded funding, average completion, deadlines and submissions by month, plus a CSV report and a print or PDF view
 - Research Hub: trusted, official places to find scholarships and aid (each link checked against the official site), with your own notes and resources
+- Profile with a picture, school, and major. Birth date, email, and phone are encrypted before they are stored, and other websites can't reach the app
+- Shop: spend the coins from achievements on profile banners and picture borders
 - Optional achievements for milestones such as your first submission (turn them off in Settings)
 - Calendar export: download an .ics file, or subscribe so your calendar app stays up to date
 - Materials Library with a Google Docs-style essay editor (Tiptap), autosave, real pages (Letter or A4), footnotes, page numbers, page breaks, word count, zoom, printing, Word and Google Docs shortcuts (press Ctrl+/ for the list), and downloads as PDF, PNG, or JPEG
@@ -37,7 +42,7 @@ Full-stack scholarship management application built with React, Python (Flask), 
 ## Tech Stack
 
 - **Frontend:** React (Vite), Tiptap editor
-- **Backend:** Python, Flask, Flask-CORS
+- **Backend:** Python, Flask
 - **Database:** SQLite
 - **Extension:** JavaScript (Manifest V3)
 - **Tools:** Git, GitHub
@@ -47,11 +52,11 @@ Full-stack scholarship management application built with React, Python (Flask), 
 **1. Backend**
 
 ```
-pip install flask flask-cors pywebpush
+pip install flask pywebpush cryptography
 python app.py
 ```
 
-`pywebpush` is only needed for push notifications. Everything else works without it.
+`pywebpush` is only needed for push notifications, and `cryptography` only for the private details in your profile. Everything else works without them.
 
 The API runs at http://127.0.0.1:5000. The SQLite database is created automatically on first run.
 
@@ -95,6 +100,11 @@ python tests/test_backend.py
 ```
 
 The tests use a temporary database, so your real data is never touched.
+
+## Privacy
+
+- The server only answers requests from this computer, and refuses requests that come from other websites.
+- Birth date, email, and phone are encrypted with a key in the `secrets` folder. Neither that folder nor the database is ever pushed to GitHub. When you back up `scholarships.db`, copy `secrets` too, and keep them somewhere private.
 
 ## What's next
 

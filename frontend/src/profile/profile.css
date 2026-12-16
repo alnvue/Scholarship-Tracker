@@ -1,0 +1,101 @@
+/* ================= Picture and border ================= */
+.pf-avatar { position: relative; display: inline-grid; flex: none; border-radius: 50%; }
+.pf-avatar img, .pf-blank { width: 100%; height: 100%; border-radius: 50%; }
+.pf-avatar img { display: block; object-fit: cover; }
+.pf-blank { display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-weight: 650; line-height: 1; }
+/* The drawing is 120 wide around a picture that is 88 wide */
+.pf-border { position: absolute; left: -18.18%; top: -18.18%; width: 136.36%; height: 136.36%; overflow: visible; pointer-events: none; }
+
+/* ================= Menu in the top bar ================= */
+.pf-menu { position: relative; flex: none; margin-left: 4px; }
+.pf-menu-btn { display: block; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.pf-menu-btn:focus-visible { outline-offset: 4px; }
+.pf-menu-pop {
+  position: absolute; top: calc(100% + 12px); right: 0; z-index: 60; width: 190px; padding: 6px;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.28);
+}
+
+/* ================= Banner and profile header ================= */
+.pf-banner { position: relative; height: 100%; overflow: hidden; }
+.pf-banner.plain { background: color-mix(in srgb, var(--accent) 45%, var(--card)); }
+.pf-banner svg { display: block; width: 100%; height: 100%; }
+.pf-hero { padding: 0; margin-bottom: 16px; }
+.pf-hero > .pf-banner { height: 180px; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; }
+.pf-hero-body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 26px; padding: 0 28px 22px; }
+.pf-hero-body > .pf-avatar { margin-top: -48px; box-shadow: 0 0 0 4px var(--card); }
+.pf-who { flex: 1 1 260px; min-width: 0; padding-top: 14px; }
+.pf-who h2 { margin: 0 0 2px; font-size: 1.35em; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.pf-who p { margin: 0; }
+.pf-who .pf-about { margin-top: 10px; max-width: 65ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pf-photo-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 16px; }
+.pf-cols { align-items: start; }
+.pf-title { display: inline-flex; align-items: center; gap: 8px; }
+.pf-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pf-note { color: var(--tone); font-size: 0.9em; }
+.pf-hidden { margin: 0 0 16px; }
+.pf-hidden div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.pf-hidden div:first-child { border-top: 0; }
+.pf-hidden dt { color: var(--text-2); }
+.pf-hidden dd { margin: 0; }
+
+/* ================= Picture cropper ================= */
+.pf-crop { width: min(360px, 100%); }
+.pf-crop-view { position: relative; margin: 16px auto; overflow: hidden; border-radius: 50%; background: var(--bg-2); cursor: grab; touch-action: none; }
+.pf-crop-view:active { cursor: grabbing; }
+.pf-crop-view img { position: absolute; max-width: none; user-select: none; }
+
+/* ================= Coins, achievements, shop ================= */
+.coins { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.coins.large { gap: 8px; padding: 7px 14px 7px 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.ach-off { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.ach-card { display: flex; align-items: flex-start; gap: 14px; padding: 16px; }
+.ach-medal { display: grid; flex: none; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--bg-2); color: var(--text-2); }
+.ach-card.earned .ach-medal { background: #ffd35c; color: #6b4a00; }
+.ach-body { flex: 1; min-width: 0; }
+.ach-body h3 { margin: 0 0 2px; font-size: 1em; }
+.ach-body p { margin: 0 0 8px; }
+.ach-body .progress { margin-bottom: 4px; }
+.ach-done { color: var(--ok); font-size: 0.82em; font-weight: 550; }
+
+.shop-preview > .pf-banner { height: 150px; }
+.shop-preview .pf-hero-body { align-items: center; }
+.shop-preview .pf-hero-body > .pf-avatar { margin-top: -38px; }
+.shop-title { margin: 26px 0 12px; font-size: 1.1em; letter-spacing: -0.01em; }
+.shop-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.shop-grid.for-banner { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.shop-item { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
+.shop-item.worn { border-color: var(--accent-text); }
+.shop-art { display: block; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; cursor: pointer; }
+.shop-grid.for-banner .shop-art .pf-banner { height: 84px; border-radius: var(--radius-sm); }
+.shop-grid.for-border .shop-art { display: grid; place-items: center; padding: 30px 0 22px; background: var(--bg-2); }
+.shop-info { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+.shop-info h3 { margin: 0; font-size: 0.95em; }
+.shop-item .btn { justify-content: center; }
+.shop-item .btn:disabled, .pf-actions .btn:disabled { opacity: 0.45; cursor: default; }
+
+/* ================= Gentle movement (theme.css turns it off for people who prefer less motion) ================= */
+@keyframes art-spin { to { transform: rotate(360deg); } }
+@keyframes art-bob { 50% { transform: translateY(-3px); } }
+@keyframes art-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(5deg); } }
+@keyframes art-pulse { 50% { opacity: 0.72; } }
+@keyframes art-twinkle { 50% { opacity: 0.2; } }
+@keyframes art-drift { 50% { transform: translateX(26px); } }
+@keyframes art-wave { to { transform: translateX(200px); } }
+@keyframes art-glow { 50% { opacity: 0.55; } }
+.art-spin { transform-origin: 60px 60px; animation: art-spin 24s linear infinite; }
+.art-bob { animation: art-bob 4s ease-in-out infinite; }
+.art-sway { animation: art-sway 3.6s ease-in-out infinite; }
+.art-pulse { animation: art-pulse 2.6s ease-in-out infinite; }
+.art-twinkle { animation: art-twinkle 3.2s ease-in-out infinite; }
+.art-drift { animation: art-drift 22s ease-in-out infinite; }
+.art-wave { animation: art-wave 10s linear infinite; }
+.art-glow { animation: art-glow 9s ease-in-out infinite; }
+
+@media (max-width: 860px) {
+  .pf-hero > .pf-banner { height: 120px; }
+  .pf-hero-body { padding: 0 18px 18px; }
+  .ach-grid, .shop-grid.for-banner { grid-template-columns: 1fr; }
+}

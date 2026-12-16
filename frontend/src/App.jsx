@@ -1,4 +1,4 @@
-import { useCallback, useState, useLayoutEffect } from "react";
+import { useCallback, useEffect, useState, useLayoutEffect } from "react";
 import "./theme.css";
 import "./scholarships/scholarships.css";
 import { Icon, PageHead } from "./Parts.jsx";
@@ -9,6 +9,12 @@ import NotificationBell from "./insights/NotificationBell.jsx";
 import AnalyticsPage from "./insights/AnalyticsPage.jsx";
 import ResearchHub from "./insights/ResearchHub.jsx";
 import "./insights/insights.css";
+import { getProfile } from "./profile/api.js";
+import ProfileMenu from "./profile/ProfileMenu.jsx";
+import ProfilePage from "./profile/ProfilePage.jsx";
+import AchievementsPage from "./profile/AchievementsPage.jsx";
+import ShopPage from "./profile/ShopPage.jsx";
+import "./profile/profile.css";
 import CalendarView from "./CalendarView.jsx";
 import Essays from "./Essays.jsx";
 import Settings, { THEMES, ThemeSwitcher } from "./Settings.jsx";
@@ -23,13 +29,21 @@ const VIEWS = [
   { id: "materials", label: "Materials Library", icon: "folder" },
   { id: "research", label: "Research Hub", icon: "search" },
   { id: "analytics", label: "Analytics", icon: "chart" },
+  { id: "shop", label: "Shop", icon: "bag" },
   { id: "settings", label: "Settings", icon: "sliders" },
 ];
+
+// Pages opened from the profile menu in the top right corner instead of the sidebar
+const PROFILE_VIEWS = [
+  { id: "profile", label: "Profile" },
+  { id: "achievements", label: "Achievements" },
+];
+const ALL_VIEWS = [...VIEWS, ...PROFILE_VIEWS];
 
 function App() {
   const [view, setView] = useState(() => {
     const saved = loadSetting("view", "dashboard");
-    return VIEWS.some((v) => v.id === saved) ? saved : "dashboard";
+    return ALL_VIEWS.some((v) => v.id === saved) ? saved : "dashboard";
   });
   const [theme, setTheme] = useState(() => {
     const saved = loadSetting("theme", "dark");
@@ -39,6 +53,12 @@ function App() {
   const [drawer, setDrawer] = useState(false);
 
   const { items, offline, reload } = useScholarships();
+
+  // Your profile, shared by the top bar, the profile page, and the shop
+  const [profile, setProfile] = useState(null);
+  useEffect(() => {
+    if (!profile && !offline) getProfile().then(setProfile).catch(() => {});
+  }, [profile, offline]);
 
   // What a page should open or search for when you arrive from somewhere else
   const [focus, setFocus] = useState({ view: null, id: null });
@@ -92,7 +112,7 @@ function App() {
     saveSetting("sidebar", next ? "collapsed" : "open");
   }
 
-  const current = VIEWS.find((v) => v.id === view);
+  const current = ALL_VIEWS.find((v) => v.id === view);
 
   return (
     <div className={`app${collapsed ? " collapsed" : ""}${drawer ? " drawer-open" : ""}`}>
@@ -139,6 +159,7 @@ function App() {
           <GlobalSearch items={items} onOpen={openFromSearch} onSearchPage={(page, q) => go(page, { q })} />
           <NotificationBell onOpenScholarship={(id) => go("scholarships", { focusId: id })} />
           <ThemeSwitcher compact value={theme} onChange={chooseTheme} />
+          <ProfileMenu profile={profile} view={view} onNavigate={go} />
         </header>
 
         <main className="page">
@@ -169,6 +190,9 @@ function App() {
           {view === "calendar" && <CalendarView items={items} />}
           {view === "analytics" && <AnalyticsPage itemsSignature={items.map((s) => `${s.id}:${s.status}:${s.req_done}`).join(",")} />}
           {view === "research" && <ResearchHub />}
+          {view === "profile" && <ProfilePage profile={profile} onProfile={setProfile} onNavigate={go} />}
+          {view === "achievements" && <AchievementsPage onNavigate={go} />}
+          {view === "shop" && <ShopPage profile={profile} onProfile={setProfile} onNavigate={go} />}
           {view === "settings" && (
             <Settings themeKey={theme} onTheme={chooseTheme} onNavigate={go} />
           )}

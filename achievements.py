@@ -1,10 +1,11 @@
 """Optional achievements. Each is worked out from your real data, never handed out for nothing.
 Turn them off in Settings; nothing is tracked while they're off."""
 import sqlite3
-from datetime import datetime
+from datetime import date, datetime
 
 import notifications_db as notes
 from database import DB_FILE, SUBMITTED_STATUSES, list_scholarships_full
+from profile_db import get_profile
 from settings_db import get_setting
 
 STREAK_TARGET = 3
@@ -18,6 +19,17 @@ BADGES = {
     "five_researched": ("Five scholarships researched", "Researched five scholarships.", 15, 5),
     "ten_submitted": ("Ten applications submitted", "Submitted ten applications.", 40, 10),
     "first_awarded": ("First scholarship awarded", "Won a scholarship. Congratulations!", 50, 1),
+    "profile_ready": ("Nice to meet you", "Added your name, school, and a few words about yourself.", 10, 1),
+    "photo_added": ("Picture perfect", "Added a profile picture.", 10, 1),
+    "first_checklist": ("Getting organized", "Started a checklist for a scholarship.", 10, 1),
+    "ten_items": ("Checking things off", "Finished ten checklist items.", 15, 10),
+    "early_bird": ("Early bird", "Submitted an application a week or more before its deadline.", 20, 1),
+    "three_essays": ("Wordsmith", "Wrote three essays of 250 words or more.", 25, 3),
+    "ten_researched": ("Scholarship scout", "Researched ten scholarships.", 25, 10),
+    "five_submitted": ("On a roll", "Submitted five applications.", 30, 5),
+    "twenty_five_researched": ("Super scout", "Researched 25 scholarships.", 50, 25),
+    "three_awarded": ("Hat trick", "Won three scholarships.", 75, 3),
+    "won_5000": ("Big winner", "Won $5,000 or more in total.", 75, 5000),
     "deadline_streak": ("Deadline streak", f"Submitted {STREAK_TARGET} applications in a row on or before the deadline.", 30, STREAK_TARGET),
 }
 
@@ -27,6 +39,13 @@ def create_achievements_table():
     conn.execute("CREATE TABLE IF NOT EXISTS achievements (key TEXT PRIMARY KEY, earned_at TEXT NOT NULL)")
     conn.commit()
     conn.close()
+
+
+def _days_early(scholarship):
+    try:
+        return (date.fromisoformat(scholarship["deadline"]) - date.fromisoformat(scholarship["submitted_date"])).days
+    except (TypeError, ValueError):
+        return 0
 
 
 def _progress():
@@ -51,14 +70,30 @@ def _progress():
         else:
             streak = 0
 
+    profile = get_profile()
+    long_essays = sum(1 for text in essays if len(text.split()) >= 250)
+    awarded = [s for s in tracker if s["status"] == "Awarded"]
+    researched = len(tracker) + researched_listings
+
     return {
+        "profile_ready": 1 if profile["name"] and profile["school"] and profile["about"] else 0,
+        "photo_added": 1 if profile["photo"] else 0,
+        "first_checklist": 1 if any(s["req_total"] for s in tracker) else 0,
+        "ten_items": sum(s["req_done"] for s in tracker),
+        "early_bird": 1 if any(_days_early(s) >= 7 for s in submitted) else 0,
+        "three_essays": long_essays,
+        "ten_researched": researched,
+        "five_submitted": len(submitted),
+        "twenty_five_researched": researched,
+        "three_awarded": len(awarded),
+        "won_5000": int(sum(s["award_amount"] or s["amount"] or 0 for s in awarded)),
         "first_added": len(tracker),
-        "essay_drafted": 1 if any(len(text.split()) >= 250 for text in essays) else 0,
+        "essay_drafted": 1 if long_essays else 0,
         "requirements_completed": 1 if any(s["req_total"] and s["req_done"] == s["req_total"] for s in tracker) else 0,
         "application_submitted": len(submitted),
-        "five_researched": len(tracker) + researched_listings,
+        "five_researched": researched,
         "ten_submitted": len(submitted),
-        "first_awarded": sum(1 for s in tracker if s["status"] == "Awarded"),
+        "first_awarded": len(awarded),
         "deadline_streak": best,
     }
 

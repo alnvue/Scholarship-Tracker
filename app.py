@@ -1,7 +1,7 @@
 import sqlite3
+from urllib.parse import urlsplit
 
 from flask import Flask, jsonify, request
-from flask_cors import CORS
 
 from database import (
     STATUSES,
@@ -28,11 +28,38 @@ from achievements import create_achievements_table
 from resources_db import create_resources_table
 from reminders_routes import reminders_bp
 from insights_routes import insights_bp
+from profile_db import create_profile_table
+from profile_routes import profile_bp
+from shop_db import create_purchases_table
 from reminders import start_scheduler
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
-CORS(app)
+
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+@app.before_request
+def only_this_computer():
+    """Other websites open in your browser must not be able to read or change your tracker.
+
+    Browsers say which site a request comes from (Origin) and which address it was sent to (Host).
+    Both have to be this computer. The clipper extension is allowed, except for your profile.
+    """
+    try:
+        host = urlsplit(f"//{request.host}").hostname
+        origin = urlsplit(request.headers.get("Origin", ""))
+        origin_host = origin.hostname
+    except ValueError:
+        return jsonify({"error": "Not allowed."}), 403
+    if host not in LOCAL_HOSTS:
+        return jsonify({"error": "Not allowed."}), 403
+    if "Origin" in request.headers:
+        from_app = origin.scheme in ("http", "https") and origin_host in LOCAL_HOSTS
+        from_extension = origin.scheme.endswith("-extension") and not request.path.startswith("/api/profile")
+        if not (from_app or from_extension):
+            return jsonify({"error": "Not allowed."}), 403
+
 
 create_tables()
 create_essay_table()
@@ -41,12 +68,15 @@ create_settings_table()
 create_notifications_table()
 create_achievements_table()
 create_resources_table()
+create_profile_table()
+create_purchases_table()
 app.register_blueprint(essays_bp)
 app.register_blueprint(calendar_bp)
 app.register_blueprint(catalog_bp)
 app.register_blueprint(requirements_bp)
 app.register_blueprint(reminders_bp)
 app.register_blueprint(insights_bp)
+app.register_blueprint(profile_bp)
 
 
 @app.errorhandler(413)

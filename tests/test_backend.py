@@ -158,6 +158,57 @@ after = next(i for i in client.get("/api/resources").get_json()["items"] if i["i
 check(after["notes"] == "Check monthly" and after["url"] == builtin["url"], "built-in links can't be changed, notes can")
 check(client.delete(f"/api/resources/{builtin['id']}").status_code == 400, "built-in resources can't be deleted")
 
+# ---------------- Profile, shop, and privacy ----------------
+import private_data  # noqa: E402
+import shop_db  # noqa: E402
+
+private_data.SECRETS_DIR = os.path.join(WORK, "secrets")
+private_data.KEY_FILE = os.path.join(WORK, "secrets", "profile.key")
+
+p = client.put("/api/profile", json={"name": "Sam", "school": "State U", "about": "Hi", "major": ""}).get_json()
+check(p["name"] == "Sam" and p["major"] == "" and "email" not in p, "the profile saves and never includes private details")
+mine = {"birth_date": "2005-12-25", "email": "sam@example.com", "phone": "(555) 010-9999"}
+check(client.put("/api/profile/private", json=mine).status_code == 200, "private details save")
+check(client.get("/api/profile/private").get_json() == mine, "private details can be read back")
+with open("scholarships.db", "rb") as f:
+    raw = f.read()
+check(b"sam@example.com" not in raw and b"010-9999" not in raw, "private details are encrypted in the database file")
+for bad in ({"email": "nope"}, {"phone": "123"}, {"birth_date": "2005-02-30"}, {"birth_date": "2999-01-01"}):
+    check(client.put("/api/profile/private", json=bad).status_code == 400, f"bad private details are refused ({list(bad)[0]})")
+evil = {"Origin": "https://evil.example"}
+check(client.get("/api/profile/private", headers=evil).status_code == 403, "other websites can't read the profile")
+check(client.get("/api/scholarships", headers=evil).status_code == 403, "other websites can't read the tracker")
+check(client.get("/api/scholarships", headers={"Origin": "null"}).status_code == 403, "hidden origins are refused")
+check(client.get("/api/scholarships", headers={"Host": "evil.example:5000"}).status_code == 403, "other host names are refused")
+check(client.get("/api/scholarships", headers={"Origin": "http://localhost:5173"}).status_code == 200, "the app itself is allowed")
+clipper = {"Origin": "chrome-extension://abcdef"}
+check(client.get("/api/statuses", headers=clipper).status_code == 200, "the clipper still works")
+check(client.get("/api/profile/private", headers=clipper).status_code == 403, "extensions can't read the profile")
+
+png = b"\x89PNG\r\n\x1a\n" + b"0" * 50
+r = client.post("/api/profile/photo", data={"photo": (io.BytesIO(png), "me.png")})
+check(r.status_code == 200 and client.get("/api/profile/photo").data == png, "a profile picture can be added")
+r = client.post("/api/profile/photo", data={"photo": (io.BytesIO(b"<script>"), "me.png")})
+check(r.status_code == 400, "files that aren't pictures are refused")
+client.post("/api/profile/photo", data={"photo": (io.BytesIO(png), "new.png")})
+check(sum(n.endswith(".png") for n in os.listdir("uploads")) == 1, "the old picture is removed")
+
+run_check()
+wallet = client.get("/api/shop").get_json()
+check(wallet["coins"] == wallet["earned"] == client.get("/api/achievements").get_json()["points"], "coins match achievement points")
+check(client.put("/api/profile/look", json={"border": "bubbles"}).status_code == 400, "you can't wear what you don't own")
+after = client.post("/api/shop/buy", json={"item": "bubbles"}).get_json()
+check(after["coins"] == wallet["coins"] - 10, "buying spends coins")
+check(client.post("/api/shop/buy", json={"item": "bubbles"}).status_code == 400, "nothing is sold twice")
+check(client.put("/api/profile/look", json={"border": "bubbles"}).get_json()["border"] == "bubbles", "owned items can be worn")
+check(client.put("/api/profile/look", json={"banner": "bubbles"}).status_code == 400, "a border can't be worn as a banner")
+shop_db.ITEMS["pricey"] = ("banner", "Pricey", 99999)
+check("more coins" in client.post("/api/shop/buy", json={"item": "pricey"}).get_json()["error"], "you can't overspend")
+check(client.post("/api/scholarships", json={"name": "After", "amount": 1, "deadline": day(9)}).status_code == 201, "failed purchases don't lock the database")
+del shop_db.ITEMS["pricey"]
+from achievements import BADGES  # noqa: E402
+check(sum(b[2] for b in BADGES.values()) >= sum(i[2] for i in shop_db.ITEMS.values()), "everything in the shop can eventually be bought")
+
 # ---------------- Calendar ----------------
 ics = client.get("/api/calendar/feed.ics")
 body = ics.get_data(as_text=True)
