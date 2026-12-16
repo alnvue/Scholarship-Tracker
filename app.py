@@ -1,3 +1,5 @@
+import sqlite3
+
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 
@@ -50,6 +52,14 @@ app.register_blueprint(insights_bp)
 @app.errorhandler(413)
 def too_large(_error):
     return jsonify({"error": f"That file is too big. The limit is {MAX_UPLOAD_MB} MB."}), 413
+
+
+@app.errorhandler(sqlite3.OperationalError)
+def database_problem(error):
+    app.logger.error("Database problem: %s", error)
+    if "locked" in str(error):
+        return jsonify({"error": "The tracker's database is busy. Stop python app.py, start it again, then retry."}), 503
+    return jsonify({"error": f"The tracker's database had a problem: {error}"}), 500
 
 
 @app.route("/api/statuses", methods=["GET"])

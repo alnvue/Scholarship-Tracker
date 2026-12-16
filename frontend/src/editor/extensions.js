@@ -3,7 +3,10 @@ import { TextStyle, FontSize, FontFamily, Color } from "@tiptap/extension-text-s
 import Highlight from "@tiptap/extension-highlight";
 import TextAlign from "@tiptap/extension-text-align";
 import { Placeholder } from "@tiptap/extensions";
+import { AutoFormat } from "./autoFormat.js";
 import { BlockFormat } from "./blockFormat.js";
+import { Subscript, Superscript } from "./scripts.js";
+import { TextCommands } from "./textCommands.js";
 import { SearchHighlight } from "./searchHighlight.js";
 import { Footnote } from "./footnote.js";
 import { Pagination } from "./pagination.js";
@@ -17,7 +20,6 @@ export function makeExtensions({ pages, onOpenNote }) {
       heading: { levels: [1, 2, 3] },
       code: false,
       codeBlock: false,
-      horizontalRule: false,
       link: {
         openOnClick: false, // clicking a link while writing puts the cursor there instead of leaving the page
         autolink: true,
@@ -32,6 +34,10 @@ export function makeExtensions({ pages, onOpenNote }) {
     Highlight.configure({ multicolor: true }),
     TextAlign.configure({ types: ["heading", "paragraph"] }),
     BlockFormat,
+    Superscript,
+    Subscript,
+    TextCommands,
+    AutoFormat,
     SearchHighlight,
     Footnote.configure({ onOpen: onOpenNote }),
     Pagination.configure(pages),

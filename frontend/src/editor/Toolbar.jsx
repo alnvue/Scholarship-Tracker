@@ -3,19 +3,9 @@ import { useEditorState } from "@tiptap/react";
 import { Dropdown, MenuItem, keepSelection } from "./Dropdown.jsx";
 import { EdIcon } from "./icons.jsx";
 import { PageIndicator, PageNumberMenu } from "./PageExtras.jsx";
-import { MIXED, readToolbarState, sizeToPx } from "./toolbarState.js";
-import {
-  FONTS,
-  DEFAULT_FONT,
-  SIZES,
-  MIN_SIZE,
-  MAX_SIZE,
-  BLOCK_STYLES,
-  LINE_SPACINGS,
-  PAPERS,
-  TEXT_COLORS,
-  HIGHLIGHT_COLORS,
-} from "./options.js";
+import { InsertMenu, TextMenu, WordCount, ZoomMenu } from "./ToolMenus.jsx";
+import { MIXED, readToolbarState, sizeToPt } from "./toolbarState.js";
+import { FONTS, DEFAULT_FONT, SIZES, MIN_SIZE, MAX_SIZE, BLOCK_STYLES, LINE_SPACINGS, PAPERS, TEXT_COLORS, HIGHLIGHT_COLORS } from "./options.js";
 
 // A plain toolbar button. onMouseDown keeps the essay's selection while clicking.
 function Btn({ title, active, disabled, onClick, children }) {
@@ -52,7 +42,13 @@ function toHex(color) {
   if (color.startsWith("#")) return color.toLowerCase();
   const m = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
   if (!m) return null;
-  return "#" + m.slice(1, 4).map((n) => Number(n).toString(16).padStart(2, "0")).join("");
+  return (
+    "#" +
+    m
+      .slice(1, 4)
+      .map((n) => Number(n).toString(16).padStart(2, "0"))
+      .join("")
+  );
 }
 
 // Makes a typed link safe and complete: "google.com" -> "https://google.com"
@@ -66,8 +62,8 @@ function cleanUrl(raw) {
 }
 
 function SizeControl({ editor, s }) {
-  const px = s.size === MIXED ? null : sizeToPx(s.size) ?? s.blockSize;
-  const shown = px === null ? "" : String(px);
+  const pt = s.size === MIXED ? null : (sizeToPt(s.size) ?? s.blockSize);
+  const shown = pt === null ? "" : String(pt);
   const [draft, setDraft] = useState(shown);
   const [typing, setTyping] = useState(false);
 
@@ -76,12 +72,12 @@ function SizeControl({ editor, s }) {
   }, [shown, typing]);
 
   function apply(n) {
-    const size = Math.min(MAX_SIZE, Math.max(MIN_SIZE, Math.round(n)));
+    const size = Math.min(MAX_SIZE, Math.max(MIN_SIZE, Math.round(n * 2) / 2));
     if (!Number.isFinite(size)) return;
-    editor.chain().focus().setFontSize(`${size}px`).run();
+    editor.chain().focus().setFontSize(`${size}pt`).run();
   }
 
-  const base = px ?? s.blockSize;
+  const base = pt ?? s.blockSize;
 
   return (
     <div className="tb-size" role="group" aria-label="Font size">
@@ -118,7 +114,7 @@ function SizeControl({ editor, s }) {
           SIZES.map((n) => (
             <MenuItem
               key={n}
-              active={n === px}
+              active={n === pt}
               onPick={() => {
                 apply(n);
                 close();
@@ -180,7 +176,11 @@ function LinkMenu({ editor, s, open, setOpen }) {
     if (!href || !range.current) return;
 
     const { from, to } = range.current;
-    const insideLink = editor.state.doc.rangeHasMark(Math.max(0, from - 1), Math.min(editor.state.doc.content.size, to + 1), editor.schema.marks.link);
+    const insideLink = editor.state.doc.rangeHasMark(
+      Math.max(0, from - 1),
+      Math.min(editor.state.doc.content.size, to + 1),
+      editor.schema.marks.link,
+    );
 
     if (from === to && !insideLink) {
       // Nothing selected: insert the address itself as linked text
@@ -238,7 +238,28 @@ function LinkMenu({ editor, s, open, setOpen }) {
   );
 }
 
-export default function Toolbar({ editor, onFind, linkOpen, setLinkOpen, paper, onPaper, wrap, pages, pageNumbers, onPageNumbers, onFootnote }) {
+export default function Toolbar({
+  editor,
+  onFind,
+  linkOpen,
+  setLinkOpen,
+  paper,
+  onPaper,
+  wrap,
+  pages,
+  pageNumbers,
+  onPageNumbers,
+  onFootnote,
+  onPrint,
+  painting,
+  onPaint,
+  zoom,
+  onZoom,
+  onFit,
+  countOpen,
+  setCountOpen,
+  onHelp,
+}) {
   const s = useEditorState({ editor, selector: ({ editor: e }) => readToolbarState(e) });
   if (!s) return null;
 
@@ -247,7 +268,10 @@ export default function Toolbar({ editor, onFind, linkOpen, setLinkOpen, paper, 
 
   function setBlock(key) {
     if (key === "p") run().setParagraph().run();
-    else run().setHeading({ level: Number(key[1]) }).run();
+    else
+      run()
+        .setHeading({ level: Number(key[1]) })
+        .run();
   }
 
   function indent(direction) {
@@ -256,14 +280,7 @@ export default function Toolbar({ editor, onFind, linkOpen, setLinkOpen, paper, 
   }
 
   function clearFormatting() {
-    run()
-      .unsetMark("bold")
-      .unsetMark("italic")
-      .unsetMark("underline")
-      .unsetMark("strike")
-      .unsetMark("highlight")
-      .unsetMark("textStyle")
-      .run();
+    run().clearFormatting().run();
   }
 
   return (
@@ -274,8 +291,14 @@ export default function Toolbar({ editor, onFind, linkOpen, setLinkOpen, paper, 
       <Btn title="Redo (Ctrl+Y)" disabled={!s.canRedo} onClick={() => run().redo().run()}>
         <EdIcon name="redo" />
       </Btn>
-      <Btn title="Find and replace (Ctrl+F)" onClick={onFind}>
+      <Btn title="Find and replace (Ctrl+F or Ctrl+H)" onClick={onFind}>
         <EdIcon name="search" />
+      </Btn>
+      <Btn title="Print (Ctrl+P)" onClick={onPrint}>
+        <EdIcon name="print" />
+      </Btn>
+      <Btn title="Paint format: click, then select the text to change" active={painting} onClick={onPaint}>
+        <EdIcon name="paint" />
       </Btn>
 
       <Sep />
@@ -337,9 +360,10 @@ export default function Toolbar({ editor, onFind, linkOpen, setLinkOpen, paper, 
       <Btn title="Underline (Ctrl+U)" active={s.underline} onClick={() => run().toggleUnderline().run()}>
         <u>U</u>
       </Btn>
-      <Btn title="Strikethrough (Ctrl+Shift+S)" active={s.strike} onClick={() => run().toggleStrike().run()}>
+      <Btn title="Strikethrough (Alt+Shift+5)" active={s.strike} onClick={() => run().toggleStrike().run()}>
         <s>S</s>
       </Btn>
+      <TextMenu editor={editor} s={s} />
 
       <Dropdown
         title="Text color"
@@ -423,21 +447,41 @@ export default function Toolbar({ editor, onFind, linkOpen, setLinkOpen, paper, 
         <EdIcon name="alignJustify" />
       </Btn>
 
-      <Dropdown title="Line spacing" label={<EdIcon name="spacing" />} width={140}>
-        {(close) =>
-          LINE_SPACINGS.map((l) => (
+      <Dropdown title="Line and paragraph spacing" label={<EdIcon name="spacing" />} width={230}>
+        {(close) => (
+          <>
+            {LINE_SPACINGS.map((l) => (
+              <MenuItem
+                key={l.value}
+                active={String(s.lineHeight) === l.value}
+                onPick={() => {
+                  run().setBlockLineHeight(l.value).run();
+                  close();
+                }}
+              >
+                {l.label}
+              </MenuItem>
+            ))}
+            <div className="tb-menu-label">Paragraph</div>
             <MenuItem
-              key={l.value}
-              active={String(s.lineHeight) === l.value}
               onPick={() => {
-                run().setBlockLineHeight(l.value).run();
+                run().setTight(!s.tight).run();
                 close();
               }}
             >
-              {l.label}
+              {s.tight ? "Add space after paragraph" : "Remove space after paragraph"}
             </MenuItem>
-          ))
-        }
+            <MenuItem
+              active={s.firstLine}
+              onPick={() => {
+                run().setFirstLine(!s.firstLine).run();
+                close();
+              }}
+            >
+              Indent first line
+            </MenuItem>
+          </>
+        )}
       </Dropdown>
 
       <Btn title="Bulleted list (Ctrl+Shift+8)" active={s.bulletList} onClick={() => run().toggleBulletList().run()}>
@@ -446,22 +490,29 @@ export default function Toolbar({ editor, onFind, linkOpen, setLinkOpen, paper, 
       <Btn title="Numbered list (Ctrl+Shift+7)" active={s.orderedList} onClick={() => run().toggleOrderedList().run()}>
         <EdIcon name="numbers" />
       </Btn>
-      <Btn title="Decrease indent (Shift+Tab)" onClick={() => indent(-1)}>
+      <Btn title="Decrease indent (Ctrl+[)" onClick={() => indent(-1)}>
         <EdIcon name="outdent" />
       </Btn>
-      <Btn title="Increase indent (Tab)" onClick={() => indent(1)}>
+      <Btn title="Increase indent (Ctrl+])" onClick={() => indent(1)}>
         <EdIcon name="indent" />
       </Btn>
 
       <Sep />
 
-      <Btn title="Clear formatting" onClick={clearFormatting}>
+      <Btn title="Clear formatting (Ctrl+\)" onClick={clearFormatting}>
         <EdIcon name="clear" />
+      </Btn>
+
+      <InsertMenu editor={editor} onFootnote={onFootnote} />
+      <Btn title="Keyboard shortcuts (Ctrl+/)" onClick={onHelp}>
+        <EdIcon name="keyboard" />
       </Btn>
 
       <span className="tb-spacer" />
 
+      <WordCount editor={editor} pages={pages} open={countOpen} setOpen={setCountOpen} />
       <PageIndicator wrap={wrap} pages={pages} paper={paper} />
+      <ZoomMenu zoom={zoom} onZoom={onZoom} onFit={onFit} />
       <PageNumberMenu settings={pageNumbers} onChange={onPageNumbers} />
 
       <Dropdown

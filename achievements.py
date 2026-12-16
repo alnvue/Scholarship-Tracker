@@ -80,19 +80,26 @@ def check_achievements():
     first_run = not earned
     now = datetime.now().isoformat(timespec="seconds")
     created = []
+    new_keys = [key for key, badge in BADGES.items() if key not in earned and progress[key] >= badge[3]]
+    if not new_keys:
+        return []
 
-    conn = sqlite3.connect(DB_FILE)
-    for key, (title, description, _points, target) in BADGES.items():
-        if key in earned or progress[key] < target:
-            continue
-        conn.execute("INSERT OR IGNORE INTO achievements (key, earned_at) VALUES (?, ?)", (key, now))
-        # The very first time this runs, existing progress is recorded quietly instead of sending a pile of messages
-        if not first_run:
+    # Notifications are written first, through their own connection. Doing it in the middle of the
+    # write below would leave two connections waiting on each other and lock the whole database.
+    # The very first time this runs, existing progress is recorded quietly instead of sending a pile of messages.
+    if not first_run:
+        for key in new_keys:
+            title, description = BADGES[key][:2]
             new_id = notes.add(f"achievement:{key}", "achievement", f"Achievement unlocked: {title}", description)
             if new_id:
                 created.append((new_id, {"title": f"Achievement unlocked: {title}", "body": description}))
-    conn.commit()
-    conn.close()
+
+    conn = sqlite3.connect(DB_FILE)
+    try:
+        conn.executemany("INSERT OR IGNORE INTO achievements (key, earned_at) VALUES (?, ?)", [(key, now) for key in new_keys])
+        conn.commit()
+    finally:
+        conn.close()
     return created
 
 

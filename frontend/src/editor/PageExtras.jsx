@@ -126,7 +126,7 @@ export function PageIndicator({ wrap, pages, paper }) {
       frame = 0;
       const box = wrap.current?.getBoundingClientRect();
       if (!box?.height) return; // hidden
-      const middle = window.innerHeight / 2 - box.top;
+      const middle = ((window.innerHeight / 2 - box.top) * wrap.current.offsetHeight) / box.height; // undo the zoom
       setPage(Math.min(pages, Math.max(1, Math.floor(middle / pagePitch(paper)) + 1)));
     }
     const schedule = () => {

@@ -1,6 +1,6 @@
 // Search, filters, and sorting shared by My Scholarships and the Scholarship Database.
 // Tracker items call the sponsor "provider"; database listings call it "sponsor". Both work here.
-import { daysFromToday, normalizeStatus } from "../scholarshipUtils.js";
+import { STATUSES, daysFromToday, normalizeStatus } from "../scholarshipUtils.js";
 
 export const EDUCATION_LEVELS = ["High school", "Undergraduate", "Graduate", "Doctoral", "Vocational / trade"];
 export const CITIZENSHIP_OPTIONS = [
@@ -29,6 +29,7 @@ export const AMOUNT_OPTIONS = [
   ["10000", "$10,000+"],
 ];
 export const SORTS = [
+  ["status", "Status (researched to declined)"],
   ["deadline", "Deadline (soonest)"],
   ["amount-desc", "Award (highest)"],
   ["amount-asc", "Award (lowest)"],
@@ -122,6 +123,11 @@ export function sortItems(list, sortBy) {
   else if (sortBy === "newest") copy.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || "") || b.id - a.id);
   else
     copy.sort((a, b) => {
+      if (sortBy === "status") {
+        // Same order as the status menu. Within a status, the soonest deadline comes first.
+        const gap = STATUSES.indexOf(normalizeStatus(a.status)) - STATUSES.indexOf(normalizeStatus(b.status));
+        if (gap) return gap;
+      }
       const [ga, va] = deadlineKey(a);
       const [gb, vb] = deadlineKey(b);
       return ga - gb || va - vb;

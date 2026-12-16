@@ -10,6 +10,8 @@ import WritingCheck from "./essays/WritingCheck.jsx";
 import { useEssayDraft, BLANK } from "./essays/useEssayDraft.js";
 import { listEssays, listScholarships, createEssay, updateEssay, deleteEssay } from "./essays/api.js";
 import { FORMATS, downloadEssay } from "./essays/download.js";
+import { clearBackup, needsRecovery, readBackup } from "./essays/backup.js";
+import { printEssay } from "./essays/print.js";
 import "./essays/essays.css";
 
 // Essays saved before the editor upgrade may only have plain text. Turn it into paragraphs.
@@ -35,10 +37,10 @@ const STATUS_TEXT = {
   saving: "Saving…",
   unsaved: "Unsaved changes",
   error: "Couldn't save",
-  "needs-title": "Add a title to save",
 };
 
-function Essays() {
+// `active` is false while another page of the app is showing
+function Essays({ active = true }) {
   const [essays, setEssays] = useState([]);
   const [loadError, setLoadError] = useState("");
   const [scholarships, setScholarships] = useState([]);
@@ -49,6 +51,7 @@ function Essays() {
   const [paper, setPaper] = useState(loadPaper);
   const [pages, setPages] = useState(1);
   const [downloading, setDownloading] = useState(false);
+  const [recovered, setRecovered] = useState(""); // title of an essay brought back from a safety copy
   const [toast, setToast] = useState(0); // goes up with each "Saved!" pop-up; 0 means hidden
   const editorRef = useRef(null);
 
@@ -63,13 +66,56 @@ function Essays() {
   const doc = useEssayDraft({ onSaved: upsert });
   const { draft } = doc;
 
+  // Save when you go to the Library tab or another page of the app
+  const { flush } = doc;
   useEffect(() => {
-    listEssays()
-      .then((data) => {
-        setEssays(Array.isArray(data) ? data : []);
-        setLoadError("");
-      })
-      .catch((err) => setLoadError(err.message));
+    if (!active || tab !== "document") flush();
+  }, [active, tab, flush]);
+
+  // Load the essays. If the server is off, keep trying until it's back.
+  const backup = useRef(undefined);
+  if (backup.current === undefined) backup.current = readBackup();
+  useEffect(() => {
+    let timer;
+    let stopped = false;
+
+    // Bring back writing from last time that never reached the server
+    async function recover(list) {
+      const found = backup.current;
+      backup.current = null;
+      if (!found) return;
+      if (needsRecovery(found, list)) {
+        const { essay } = found;
+        upsert(essay.id === null ? await createEssay(essay) : await updateEssay(essay.id, essay));
+        setRecovered(essay.title.trim() || "Untitled essay");
+      }
+      if (readBackup()?.time === found.time) clearBackup();
+    }
+
+    function load() {
+      listEssays()
+        .then((data) => {
+          if (stopped) return;
+          const list = Array.isArray(data) ? data : [];
+          setEssays(list);
+          setLoadError("");
+          recover(list).catch(() => {}); // the safety copy stays for next time
+        })
+        .catch((err) => {
+          if (stopped) return;
+          setLoadError(err.message);
+          timer = setTimeout(load, 5000);
+        });
+    }
+
+    load();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [upsert]);
+
+  useEffect(() => {
     listScholarships()
       .then((data) => setScholarships(Array.isArray(data) ? data : []))
       .catch(() => {});
@@ -153,6 +199,14 @@ function Essays() {
     }
   }
 
+  async function print() {
+    try {
+      await printEssay(editorRef.current.getPages(), draft.title);
+    } catch (err) {
+      alert(`Printing didn't work. ${err.message}`);
+    }
+  }
+
   async function download(format) {
     setDownloading(true);
     try {
@@ -192,6 +246,15 @@ function Essays() {
   return (
     <div className="essays">
       {loadError && <div className="banner t-danger">{loadError}</div>}
+
+      {recovered && (
+        <div className="banner t-ok essay-recovered">
+          <span>Recovered your latest changes to "{recovered}". They're saved in your library now.</span>
+          <button type="button" className="btn btn-sm" onClick={() => setRecovered("")}>
+            OK
+          </button>
+        </div>
+      )}
 
       <div className="doc-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "library"} className={tab === "library" ? "active" : ""} onClick={() => setTab("library")}>
@@ -251,7 +314,7 @@ function Essays() {
                 className="btn btn-sm"
                 title="Save now (Ctrl+S)"
                 onClick={saveNow}
-                disabled={!draft.title.trim() || doc.status === "saving"}
+                disabled={!doc.canSave || doc.status === "saving"}
               >
                 Save
               </button>
@@ -339,6 +402,7 @@ function Essays() {
           onLoad={doc.editorLoaded}
           onChange={doc.editorChanged}
           onSaveShortcut={saveNow}
+          onPrint={print}
           paper={paper}
           onPaper={changePaper}
           onPages={setPages}

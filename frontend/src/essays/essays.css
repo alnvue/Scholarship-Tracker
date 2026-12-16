@@ -35,7 +35,9 @@
 .save-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
 .save-status.s-saving::before, .save-status.s-unsaved::before { background: var(--warn); }
 .save-status.s-error { color: var(--danger); }
-.save-status.s-error::before, .save-status.s-needs-title::before { background: var(--danger); }
+.save-status.s-error::before { background: var(--danger); }
+
+.essay-recovered { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
 /* "Saved!" pop-up */
 .save-toast-area { position: fixed; left: 0; right: 0; bottom: 28px; z-index: 90; display: flex; justify-content: center; pointer-events: none; }

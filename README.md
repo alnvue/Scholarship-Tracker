@@ -16,7 +16,8 @@ Full-stack scholarship management application built with React, Python (Flask), 
 - Application status in five stages (Researched, In Progress, Submitted, Awarded, Declined) with an automatic submission date and a status history
 - A requirements checklist for every scholarship (personal statement, essays, resume, recommendation letters, transcript, and more) with due dates, notes, file attachments, and a completion percentage
 - Follow-up dates and award information (amount awarded, notes)
-- Scholarship Database: save listings you find (with their official link and source), mark them researched, and save them to your tracker with a starter checklist. Listings are never marked as checked unless you confirm them on the official page.
+- Scholarship Database: every scholarship you're tracking, ordered by status (Researched, In Progress, Submitted, Awarded, Declined) until you pick another sort
+- My Scholarships: the ones you've submitted or been awarded, added automatically when you change the status
 - Search and filters on both pages: keywords, sponsor, major, location, education level, GPA, citizenship, award amount and type, deadline, and status, with suggestions, active-filter chips, Clear all, and sorting
 - A search box in the top bar that searches My Scholarships and the database at once (press / to jump to it)
 - Duplicate protection: the same scholarship from the same sponsor can't be added twice
@@ -27,7 +28,7 @@ Full-stack scholarship management application built with React, Python (Flask), 
 - Research Hub: trusted, official places to find scholarships and aid (each link checked against the official site), with your own notes and resources
 - Optional achievements for milestones such as your first submission (turn them off in Settings)
 - Calendar export: download an .ics file, or subscribe so your calendar app stays up to date
-- Materials Library with a Google Docs-style essay editor (Tiptap), autosave, real pages (Letter or A4), footnotes, page numbers, and downloads as PDF, PNG, or JPEG
+- Materials Library with a Google Docs-style essay editor (Tiptap), autosave, real pages (Letter or A4), footnotes, page numbers, page breaks, word count, zoom, printing, Word and Google Docs shortcuts (press Ctrl+/ for the list), and downloads as PDF, PNG, or JPEG
 - Four themes: Light, Dark, Ocean, Forest
 - Browser extension that pulls the name, amount, deadline, and eligibility from the page you are viewing
 - Auto-refreshing list and an offline warning when the backend is not running
@@ -70,6 +71,8 @@ Open http://localhost:5173 in your browser.
 2. Click **Load unpacked** and choose the `extension` folder.
 3. Pin **Scholarship Clipper**, open a scholarship page with the backend running, and click the icon.
 4. Review the auto-filled fields and click **Save to tracker**.
+
+After the extension's files change, click the reload arrow on its card on the extensions page. If you moved the project folder, remove the extension and load it again.
 
 The clipper guesses fields from the page text, so always check the amount and deadline against the official page before saving.
 

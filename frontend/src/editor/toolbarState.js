@@ -52,6 +52,11 @@ export function readToolbarState(editor) {
     block,
     align: ["center", "right", "justify"].find((a) => editor.isActive({ textAlign: a })) || "left",
     lineHeight: blockAttrs.lineHeight || DEFAULT_LINE_SPACING,
+    tight: !!blockAttrs.tight,
+    firstLine: !!blockAttrs.firstLine,
+    superscript: editor.isActive("superscript"),
+    subscript: editor.isActive("subscript"),
+    blockquote: editor.isActive("blockquote"),
     bulletList: editor.isActive("bulletList"),
     orderedList: editor.isActive("orderedList"),
     inList: editor.isActive("listItem"),
@@ -62,11 +67,11 @@ export function readToolbarState(editor) {
   };
 }
 
-// "18px" -> 18, "12pt" -> 16. Anything else -> null.
-export function sizeToPx(value) {
+// "16px" -> 12, "12pt" -> 12. Anything else -> null.
+export function sizeToPt(value) {
   if (!value || value === MIXED) return null;
   const n = parseFloat(value);
   if (Number.isNaN(n)) return null;
-  if (String(value).endsWith("pt")) return Math.round((n * 4) / 3);
-  return Math.round(n);
+  const points = String(value).endsWith("pt") ? n : n * 0.75;
+  return Math.round(points * 2) / 2;
 }

@@ -52,7 +52,7 @@ export default function AnalyticsPage({ itemsSignature }) {
 
       {data && t.tracked === 0 && (
         <div className="card">
-          <EmptyState icon="chart" title="Nothing to analyze yet" text="Add scholarships to My Scholarships and your numbers will show up here." />
+          <EmptyState icon="chart" title="Nothing to analyze yet" text="Add scholarships to the Scholarship Database and your numbers will show up here." />
         </div>
       )}
 

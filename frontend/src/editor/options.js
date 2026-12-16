@@ -3,6 +3,8 @@
 export const FONTS = [
   { label: "Arial", css: "Arial, Helvetica, sans-serif" },
   { label: "Times New Roman", css: "'Times New Roman', Times, serif" },
+  { label: "Calibri", css: "Calibri, Carlito, sans-serif" },
+  { label: "Cambria", css: "Cambria, Caladea, serif" },
   { label: "Georgia", css: "Georgia, serif" },
   { label: "Garamond", css: "Garamond, 'EB Garamond', serif" },
   { label: "Verdana", css: "Verdana, Geneva, sans-serif" },
@@ -13,12 +15,13 @@ export const FONTS = [
 // Text with no font chosen uses the page font, which is the first one in the list
 export const DEFAULT_FONT = FONTS[0];
 
-export const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48];
-export const MIN_SIZE = 6;
+// Font sizes are in points, the same numbers Word and Google Docs use
+export const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 60, 72];
+export const MIN_SIZE = 4;
 export const MAX_SIZE = 96;
 
 // Size of text that has no size chosen, by paragraph style (matches editor.css)
-export const BLOCK_SIZES = { p: 16, h1: 32, h2: 24, h3: 20 };
+export const BLOCK_SIZES = { p: 12, h1: 24, h2: 18, h3: 15 };
 
 export const BLOCK_STYLES = [
   { key: "p", label: "Normal text" },
@@ -32,6 +35,8 @@ export const LINE_SPACINGS = [
   { label: "1.15", value: "1.15" },
   { label: "1.5", value: "1.5" },
   { label: "Double", value: "2" },
+  { label: "2.5", value: "2.5" },
+  { label: "Triple", value: "3" },
 ];
 export const DEFAULT_LINE_SPACING = "1.15";
 
@@ -66,4 +71,67 @@ export const TEXT_COLORS = [
 export const HIGHLIGHT_COLORS = [
   "#fff59d", "#ffe0b2", "#ffcdd2", "#f8bbd0",
   "#e1bee7", "#bbdefb", "#b2ebf2", "#c8e6c9",
+];
+
+export const ZOOMS = [0.5, 0.75, 0.9, 1, 1.25, 1.5, 2];
+
+export const SPECIAL_CHARACTERS = [..."—–…“”‘’•áéíóúñüçàèêëïôö¿¡©®™°±×÷½¼¾§¶†€£¢→←≤≥≠"];
+
+// Shown in the keyboard shortcuts window (Ctrl+/)
+export const SHORTCUTS = [
+  {
+    title: "Text",
+    keys: [
+      ["Bold", "Ctrl+B"],
+      ["Italic", "Ctrl+I"],
+      ["Underline", "Ctrl+U"],
+      ["Strikethrough", "Alt+Shift+5"],
+      ["Superscript", "Ctrl+."],
+      ["Subscript", "Ctrl+,"],
+      ["Bigger text", "Ctrl+Shift+>"],
+      ["Smaller text", "Ctrl+Shift+<"],
+      ["Change case", "Shift+F3"],
+      ["Clear formatting", "Ctrl+\\"],
+      ["Copy formatting", "Ctrl+Alt+C"],
+      ["Paste formatting", "Ctrl+Alt+V"],
+    ],
+  },
+  {
+    title: "Paragraphs",
+    keys: [
+      ["Indent first line, or add a tab", "Tab"],
+      ["Take back an indent", "Shift+Tab or Backspace"],
+      ["Increase indent", "Ctrl+]"],
+      ["Decrease indent", "Ctrl+["],
+      ["Align left", "Ctrl+Shift+L"],
+      ["Center", "Ctrl+Shift+E"],
+      ["Align right", "Ctrl+Shift+R"],
+      ["Justify", "Ctrl+Shift+J"],
+      ["Normal text", "Ctrl+Alt+0"],
+      ["Heading 1, 2, or 3", "Ctrl+Alt+1, 2, 3"],
+      ["Numbered list", "Ctrl+Shift+7"],
+      ["Bulleted list", "Ctrl+Shift+8"],
+      ["Block quote", "Ctrl+Shift+B"],
+      ["Move paragraph up or down", "Alt+Shift+↑ or ↓"],
+      ["New line, same paragraph", "Shift+Enter"],
+    ],
+  },
+  {
+    title: "Essay",
+    keys: [
+      ["Undo", "Ctrl+Z"],
+      ["Redo", "Ctrl+Y"],
+      ["Paste without formatting", "Ctrl+Shift+V"],
+      ["Link", "Ctrl+K"],
+      ["Footnote", "Ctrl+Alt+F"],
+      ["Page break", "Ctrl+Enter"],
+      ["Today's date", "Alt+Shift+D"],
+      ["Find", "Ctrl+F"],
+      ["Find and replace", "Ctrl+H"],
+      ["Word count", "Ctrl+Shift+C"],
+      ["Print", "Ctrl+P"],
+      ["Save", "Ctrl+S"],
+      ["This list", "Ctrl+/"],
+    ],
+  },
 ];

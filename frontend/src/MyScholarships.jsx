@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Icon, PageHead, EmptyState } from "./Parts.jsx";
 import {
   API,
+  MY_STATUSES,
   STATUSES,
   SUBMITTED_STATUSES,
   progressFor,
@@ -23,10 +24,15 @@ function badgeFor(s) {
   return windowStatus(s);
 }
 
-function MyScholarships({ items, offline, reload, listings = [], focusId, onFocusDone, initialQuery, onNavigate }) {
+// Two pages share this list:
+// - Scholarship Database: every scholarship, whatever its status
+// - My Scholarships (mineOnly): just the ones you submitted or were awarded
+// Both read the same records, so changing a status moves a scholarship on or off My Scholarships by itself.
+function MyScholarships({ items: allItems, mineOnly = false, offline, reload, focusId, onFocusDone, initialQuery, onNavigate }) {
+  const items = useMemo(() => (mineOnly ? allItems.filter((s) => MY_STATUSES.includes(s.status)) : allItems), [allItems, mineOnly]);
   const [layout, setLayout] = useState(() => loadSetting("layout", "cards"));
   const [filters, setFilters] = useState(EMPTY_FILTERS);
-  const [sortBy, setSortBy] = useState("deadline");
+  const [sortBy, setSortBy] = useState("status");
   const [formFor, setFormFor] = useState(null); // null, "add", or the scholarship being edited
   const [details, setDetails] = useState(null); // { id, tab }
   const [error, setError] = useState("");
@@ -36,7 +42,7 @@ function MyScholarships({ items, offline, reload, listings = [], focusId, onFocu
     if (initialQuery) setFilters({ ...EMPTY_FILTERS, q: initialQuery });
   }, [initialQuery]);
 
-  // Opened from the global search or the database: show that scholarship's details
+  // Opened from the global search or a notification: show that scholarship's details
   useEffect(() => {
     if (focusId != null) {
       setDetails({ id: focusId, tab: "overview" });
@@ -49,12 +55,6 @@ function MyScholarships({ items, offline, reload, listings = [], focusId, onFocu
     () => sortItems(items.filter((s) => matches(s, deferredFilters)), sortBy),
     [items, deferredFilters, sortBy],
   );
-
-  // How many database listings match the same search, to point people there
-  const dbMatches = useMemo(() => {
-    if (!deferredFilters.q) return 0;
-    return listings.filter((l) => !l.tracker_id && matches(l, { ...EMPTY_FILTERS, q: deferredFilters.q })).length;
-  }, [listings, deferredFilters.q]);
 
   const detailsItem = details && items.find((s) => s.id === details.id);
 
@@ -81,7 +81,7 @@ function MyScholarships({ items, offline, reload, listings = [], focusId, onFocu
   }
 
   async function removeItem(s) {
-    if (!window.confirm(`Delete "${s.name}"? Its checklist and attached files will be deleted too.`)) return;
+    if (!window.confirm(`Delete "${s.name}"${mineOnly ? " everywhere, including the Scholarship Database" : ""}? Its checklist and attached files will be deleted too.`)) return;
     try {
       await deleteScholarship(s.id);
       if (details?.id === s.id) setDetails(null);
@@ -143,11 +143,15 @@ function MyScholarships({ items, offline, reload, listings = [], focusId, onFocu
 
   return (
     <>
-      <PageHead title="My Scholarships" sub="Track every application from research to award.">
-        <button className="btn btn-primary" onClick={() => setFormFor("add")}>
-          <Icon name="plus" size={16} /> Add scholarship
-        </button>
-      </PageHead>
+      {mineOnly ? (
+        <PageHead title="My Scholarships" sub="Scholarships you've submitted or been awarded. They're added here automatically." />
+      ) : (
+        <PageHead title="Scholarship Database" sub="Track every application from research to award.">
+          <button className="btn btn-primary" onClick={() => setFormFor("add")}>
+            <Icon name="plus" size={16} /> Add scholarship
+          </button>
+        </PageHead>
+      )}
 
       {offline && <div className="banner t-danger">Can't reach Flask. Start it with: python app.py</div>}
       {error && <div className="banner t-danger">{error}</div>}
@@ -160,6 +164,7 @@ function MyScholarships({ items, offline, reload, listings = [], focusId, onFocu
           setFilters={setFilters}
           sortBy={sortBy}
           setSortBy={setSortBy}
+          statuses={mineOnly ? MY_STATUSES : STATUSES}
           placeholder="Search name, sponsor, major, keywords…"
         />
         <div className="segmented" role="group" aria-label="Layout">
@@ -175,24 +180,24 @@ function MyScholarships({ items, offline, reload, listings = [], focusId, onFocu
       {items.length > 0 && (
         <p className="muted-text">
           Showing {visible.length} of {items.length}
-          {dbMatches > 0 && (
-            <>
-              {" · "}
-              <button className="link-btn" onClick={() => onNavigate?.("database", { q: filters.q })}>
-                {dbMatches} more in the Scholarship Database
-              </button>
-            </>
-          )}
         </p>
       )}
 
       {items.length === 0 && !offline && (
         <div className="card">
-          <EmptyState title="No scholarships yet" text="Add one yourself, save one from the Scholarship Database, or clip one from a web page with the browser extension.">
-            <button className="btn btn-primary" onClick={() => setFormFor("add")}>
-              Add scholarship
-            </button>
-          </EmptyState>
+          {mineOnly ? (
+            <EmptyState title="Nothing submitted yet" text="When you mark a scholarship Submitted or Awarded, it shows up here automatically.">
+              <button className="btn btn-primary" onClick={() => onNavigate?.("scholarships")}>
+                Open the Scholarship Database
+              </button>
+            </EmptyState>
+          ) : (
+            <EmptyState title="No scholarships yet" text="Add one yourself, or clip one from a web page with the browser extension.">
+              <button className="btn btn-primary" onClick={() => setFormFor("add")}>
+                Add scholarship
+              </button>
+            </EmptyState>
+          )}
         </div>
       )}
 
@@ -202,11 +207,6 @@ function MyScholarships({ items, offline, reload, listings = [], focusId, onFocu
             <button className="btn" onClick={() => setFilters(EMPTY_FILTERS)}>
               Clear all filters
             </button>
-            {dbMatches > 0 && (
-              <button className="btn btn-primary" onClick={() => onNavigate?.("database", { q: filters.q })} style={{ marginLeft: 8 }}>
-                See {dbMatches} in the database
-              </button>
-            )}
           </EmptyState>
         </div>
       )}

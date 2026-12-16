@@ -2,17 +2,22 @@
 import { API_ROOT } from "../scholarshipUtils.js";
 
 const BASE = API_ROOT;
+const SERVER_OFF = "Can't reach the server. Is python app.py running?";
 
 async function request(path, options = {}) {
   let response;
   try {
     response = await fetch(`${BASE}${path}`, {
       ...options,
+      // Lets a save finish even if the tab is closed. Browsers only allow this for small requests.
+      keepalive: !!options.body && options.body.length < 20000,
       headers: options.body ? { "Content-Type": "application/json" } : undefined,
     });
   } catch {
-    throw new Error("Can't reach the server. Is python app.py running?");
+    throw new Error(SERVER_OFF);
   }
+  // Vite answers 502 to 504 itself when Flask is off
+  if ([502, 503, 504].includes(response.status)) throw new Error(SERVER_OFF);
 
   let body = {};
   try {
@@ -27,7 +32,7 @@ async function request(path, options = {}) {
 
 // What gets saved for each essay
 export function essayPayload(essay) {
-  return { title: essay.title.trim(), themes: essay.themes, content: essay.content, html: essay.html, page_numbers: essay.page_numbers ?? null };
+  return { title: essay.title.trim() || "Untitled essay", themes: essay.themes, content: essay.content, html: essay.html, page_numbers: essay.page_numbers ?? null };
 }
 
 export const listEssays = () => request("/essays");

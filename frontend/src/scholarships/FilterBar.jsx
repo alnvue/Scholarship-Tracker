@@ -118,8 +118,8 @@ function TextFilter({ label, value, onChange, placeholder, suggestions }) {
   );
 }
 
-// scope is "tracker" (My Scholarships) or "catalog" (Scholarship Database)
-export default function FilterBar({ scope, items, filters, setFilters, sortBy, setSortBy, placeholder }) {
+// scope is "tracker" (your scholarships) or "catalog" (listings)
+export default function FilterBar({ scope, items, filters, setFilters, sortBy, setSortBy, placeholder, statuses = STATUSES }) {
   const storageKey = `filtersOpen-${scope}`;
   const [panelOpen, setPanelOpen] = useState(() => loadSetting(storageKey, "closed") === "open");
   const chips = activeFilters(filters);
@@ -155,7 +155,7 @@ export default function FilterBar({ scope, items, filters, setFilters, sortBy, s
       {panelOpen && (
         <div className="fb-panel">
           {scope === "tracker" && (
-            <Select label="Application status" value={filters.status} onChange={(v) => set("status", v)} options={[["", "Any status"], ...STATUSES.map((s) => [s, s])]} />
+            <Select label="Application status" value={filters.status} onChange={(v) => set("status", v)} options={[["", "Any status"], ...statuses.map((s) => [s, s])]} />
           )}
           {scope === "catalog" && (
             <>

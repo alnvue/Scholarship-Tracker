@@ -1,4 +1,5 @@
 import { PAGE_GAP, PAGE_MARGIN } from "../editor/options.js";
+import { zoomOf } from "../editor/pagination.js";
 
 // Reads the essay, its footnotes, and its page numbers exactly as it is laid out on screen, then paints it onto one canvas per page.
 // Drawing from the on-screen positions means line breaks and page breaks always match the editor.
@@ -36,16 +37,44 @@ function wordPieces(node, start, end) {
   return pieces;
 }
 
+// 3 -> "3", "c", or "iii", matching the list style
+function listNumber(n, style) {
+  if (style === "lower-alpha") {
+    let out = "";
+    for (let left = n; left > 0; left = Math.floor((left - 1) / 26)) out = String.fromCharCode(97 + ((left - 1) % 26)) + out;
+    return out;
+  }
+  if (style === "lower-roman") {
+    const parts = [[1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"], [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]];
+    let out = "";
+    let left = n;
+    for (const [value, letters] of parts) {
+      while (left >= value) {
+        out += letters;
+        left -= value;
+      }
+    }
+    return out;
+  }
+  return String(n);
+}
+
 // Everything on the page, as a list of simple things to draw. Positions are measured from the
 // top left corner of page 1.
 function readLayout(root) {
   const ctx = document.createElement("canvas").getContext("2d");
   const origin = root.getBoundingClientRect();
+  const zoom = zoomOf(root);
   const fills = []; // highlights, quote bars, underlines, bullets
   const words = [];
   const links = [];
 
-  const place = (r) => ({ x: r.left - origin.left, y: r.top - origin.top, w: r.width, h: r.height });
+  const place = (r) => ({
+    x: (r.left - origin.left) / zoom,
+    y: (r.top - origin.top) / zoom,
+    w: r.width / zoom,
+    h: r.height / zoom,
+  });
   const metrics = (font) => {
     ctx.font = font;
     const m = ctx.measureText("x");
@@ -58,7 +87,7 @@ function readLayout(root) {
     fills.push({ ...box, w: parseFloat(style.borderLeftWidth), color: style.borderLeftColor });
   }
 
-  for (const rule of root.querySelectorAll(".ed-note-rule")) {
+  for (const rule of root.querySelectorAll(".ed-note-rule, hr")) {
     fills.push({ ...place(rule.getBoundingClientRect()), color: getComputedStyle(rule).backgroundColor });
   }
 
@@ -133,7 +162,7 @@ function readLayout(root) {
 
     if (item.parentElement.nodeName === "OL") {
       const number = item.parentElement.start + [...item.parentElement.children].indexOf(item);
-      const text = `${number}.`;
+      const text = `${listNumber(number, style.listStyleType)}.`;
       ctx.font = font;
       const w = ctx.measureText(text).width;
       words.push({ text, font, size, color: style.color, x: left - w - ctx.measureText(" ").width, y: baseline, w });

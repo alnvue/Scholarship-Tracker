@@ -7,6 +7,8 @@ export const API = `${API_ROOT}/scholarships`;
 // The five stages of an application, in order. Every page uses these, so labels stay consistent.
 export const STATUSES = ["Researched", "In Progress", "Submitted", "Awarded", "Declined"];
 export const SUBMITTED_STATUSES = ["Submitted", "Awarded", "Declined"];
+// The ones you applied to or won. These show on the My Scholarships page.
+export const MY_STATUSES = ["Submitted", "Awarded"];
 export const DECIDED_STATUSES = ["Awarded", "Declined"];
 
 // Labels from older versions of the app, in case an old record still has one
@@ -82,30 +84,6 @@ export function windowStatus(s) {
   if (left === 0) return { label: "Closes today", tone: "danger" };
   if (left <= 7) return { label: `Closes in ${plural(left)}`, tone: "danger" };
   return { label: `Closes in ${plural(left)}`, tone: "ok" };
-}
-
-// The Scholarship Database listings. Loads on start and when you come back to the tab.
-export function useCatalog() {
-  const [listings, setListings] = useState([]);
-  const [offline, setOffline] = useState(false);
-
-  const reload = useCallback(() => {
-    fetch(`${API_ROOT}/catalog`)
-      .then((response) => response.json())
-      .then((data) => {
-        setListings(Array.isArray(data) ? data : []);
-        setOffline(false);
-      })
-      .catch(() => setOffline(true));
-  }, []);
-
-  useEffect(() => {
-    reload();
-    window.addEventListener("focus", reload);
-    return () => window.removeEventListener("focus", reload);
-  }, [reload]);
-
-  return { listings, offline, reload };
 }
 
 // One shared loader: fetches on start, every 5 seconds, and when you return to the tab

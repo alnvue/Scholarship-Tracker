@@ -16,10 +16,13 @@ const HEADING = "heading";
 // Distance from the top of one page to the top of the next
 export const pagePitch = (paper) => paper.height + PAGE_GAP;
 
+// How much the page is zoomed. Measurements are divided by this to get real page sizes.
+export const zoomOf = (wrap) => wrap.getBoundingClientRect().width / wrap.offsetWidth || 1;
+
 // ----- Measuring -----
 
 // Finds each line in a paragraph. Returns the top and bottom of every line.
-function measureLines(dom, originTop) {
+function measureLines(dom, originTop, zoom) {
   const box = dom.getBoundingClientRect();
   const range = document.createRange();
   range.selectNodeContents(dom);
@@ -44,13 +47,13 @@ function measureLines(dom, originTop) {
 
   // Lines touch each other, so the edge between two lines is halfway between their letters
   return rows.map((row, i) => ({
-    top: (i === 0 ? box.top : (rows[i - 1].bottom + row.top) / 2) - originTop,
-    bottom: (i === rows.length - 1 ? box.bottom : (row.bottom + rows[i + 1].top) / 2) - originTop,
+    top: ((i === 0 ? box.top : (rows[i - 1].bottom + row.top) / 2) - originTop) / zoom,
+    bottom: ((i === rows.length - 1 ? box.bottom : (row.bottom + rows[i + 1].top) / 2) - originTop) / zoom,
   }));
 }
 
 // Finds the editor position of the first character on the line whose top is `lineTop`
-function lineStartPos(view, dom, lineTop, originTop) {
+function lineStartPos(view, dom, lineTop, originTop, zoom) {
   const pieces = [];
   let total = 0;
   const walker = document.createTreeWalker(dom, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
@@ -73,7 +76,7 @@ function lineStartPos(view, dom, lineTop, originTop) {
       range.selectNode(node);
     }
     const r = range.getBoundingClientRect();
-    return (r.top + r.bottom) / 2 - originTop < lineTop;
+    return ((r.top + r.bottom) / 2 - originTop) / zoom < lineTop;
   }
 
   let low = 0;
@@ -91,7 +94,7 @@ function lineStartPos(view, dom, lineTop, originTop) {
 }
 
 // Measures how tall each footnote is, using a hidden copy of the footnote layout
-function measureNotes(wrap, texts, font) {
+function measureNotes(wrap, texts, font, zoom) {
   if (!texts.length) return [];
   const probe = document.createElement("div");
   probe.className = "ed-note ed-note-probe";
@@ -101,7 +104,7 @@ function measureNotes(wrap, texts, font) {
   const body = probe.querySelector(".ed-note-text");
   const heights = texts.map((text) => {
     body.textContent = `${text}\u200b`;
-    return probe.getBoundingClientRect().height;
+    return probe.getBoundingClientRect().height / zoom;
   });
   probe.remove();
   return heights;
@@ -124,29 +127,31 @@ function chooseBreak(lines, at, pageStart) {
 
 function findBreaks(view, paper, wrap) {
   const originTop = view.dom.getBoundingClientRect().top;
+  const zoom = zoomOf(wrap);
   const lines = [];
 
   // Footnotes and page numbers use the font the essay starts with
   const firstText = document.createTreeWalker(view.dom, NodeFilter.SHOW_TEXT).nextNode();
   const font = getComputedStyle(firstText?.parentElement || view.dom).fontFamily;
   const texts = listFootnotes(view.state.doc).map((f) => f.text);
-  const heights = measureNotes(wrap, texts, font);
+  const heights = measureNotes(wrap, texts, font, zoom);
   const roomFor = (notes) => (notes.length ? notes.reduce((sum, i) => sum + heights[i], NOTE_SPACE) : 0);
   let counted = 0;
 
   view.state.doc.descendants((node, pos) => {
-    if (!node.isTextblock) return true;
+    const isLine = node.type.name === "horizontalRule";
+    if (!node.isTextblock && !isLine) return true;
     const dom = view.nodeDOM(pos);
     if (!dom?.getBoundingClientRect) return false;
-    const rows = measureLines(dom, originTop);
+    const rows = measureLines(dom, originTop, zoom);
     rows.forEach((row) => (row.notes = []));
     for (const sup of dom.querySelectorAll("sup[data-footnote]")) {
       const box = sup.getBoundingClientRect();
-      const middle = (box.top + box.bottom) / 2 - originTop;
+      const middle = ((box.top + box.bottom) / 2 - originTop) / zoom;
       (rows.findLast((row) => row.top <= middle) || rows[0]).notes.push(counted++);
     }
     rows.forEach((row, index) => {
-      lines.push({ ...row, index, count: rows.length, type: node.type.name, pos, size: node.nodeSize, dom });
+      lines.push({ ...row, index, count: rows.length, type: node.type.name, pos, size: node.nodeSize, dom, forced: !!node.attrs.pageBreak && index === 0 });
     });
     return false;
   });
@@ -160,12 +165,12 @@ function findBreaks(view, paper, wrap) {
   for (let i = 0; i < lines.length; i++) {
     const notes = [...pageNotes[page], ...lines[i].notes];
     const limit = page * pagePitch(paper) + paper.height - PAGE_MARGIN - roomFor(notes);
-    if (i === pageStart || lines[i].bottom + shift <= limit + 0.5) {
+    if (i === pageStart || (!lines[i].forced && lines[i].bottom + shift <= limit + 0.5)) {
       pageNotes[page] = notes;
       continue;
     }
 
-    const at = chooseBreak(lines, i, pageStart);
+    const at = lines[i].forced ? i : chooseBreak(lines, i, pageStart);
     const line = lines[at];
     // Lines from here on move to the next page and take their footnotes with them
     const moved = new Set(lines.slice(at, i).flatMap((l) => l.notes));
@@ -179,7 +184,7 @@ function findBreaks(view, paper, wrap) {
       const space = nextTop - (lines[at - 1].bottom + shift);
       breaks.push({ kind: "block", from: line.pos, to: line.pos + line.size, space });
     } else {
-      const pos = lineStartPos(view, line.dom, line.top, originTop);
+      const pos = lineStartPos(view, line.dom, line.top, originTop, zoom);
       if (pos !== null) breaks.push({ kind: "line", from: pos, space: nextTop - (line.top + shift) });
     }
 

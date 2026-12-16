@@ -102,7 +102,7 @@ function Dashboard({ items, offline, onNavigate }) {
     <>
       <PageHead title="Dashboard" sub="Your scholarship activity at a glance.">
         <button className="btn btn-primary" onClick={() => onNavigate("scholarships")}>
-          <Icon name="cap" size={16} /> My Scholarships
+          <Icon name="database" size={16} /> Scholarship Database
         </button>
       </PageHead>
 
@@ -169,7 +169,7 @@ function Dashboard({ items, offline, onNavigate }) {
               label="Requirements done"
               value={reqTotal ? `${Math.round((reqDone / reqTotal) * 100)}%` : "–"}
               bar={reqTotal ? Math.round((reqDone / reqTotal) * 100) : 0}
-              sub={reqTotal ? `${reqDone} of ${reqTotal} checklist items` : "Add checklists in My Scholarships"}
+              sub={reqTotal ? `${reqDone} of ${reqTotal} checklist items` : "Add checklists in the Scholarship Database"}
             />
           </div>
 

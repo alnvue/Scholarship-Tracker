@@ -9,8 +9,13 @@ import { searchKey } from "./searchHighlight.js";
 function findMatches(doc, query, matchCase) {
   if (!query) return [];
   const index = buildTextIndex(doc);
-  const haystack = matchCase ? index.text : index.text.toLowerCase();
-  const needle = matchCase ? query : query.toLowerCase();
+  // Typing a straight quote should also find the curly ones
+  const plain = (text) => {
+    const straight = text.replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
+    return matchCase ? straight : straight.toLowerCase();
+  };
+  const haystack = plain(index.text);
+  const needle = plain(query);
 
   const found = [];
   let at = haystack.indexOf(needle);

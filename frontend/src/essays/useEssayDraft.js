@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createEssay, updateEssay } from "./api.js";
+import { clearBackup, writeBackup } from "./backup.js";
 
 export const BLANK = { id: null, title: "", themes: [], content: "", html: "", page_numbers: null };
 
@@ -9,8 +10,11 @@ const RETRY_DELAY = 10000; // after a failed save, try again this often
 // A fingerprint of everything that gets saved, to tell whether there are unsaved changes
 const fingerprint = (e) => JSON.stringify([e.id, e.title.trim(), e.themes, e.html, e.page_numbers ?? null]);
 
+// Anything with a title or some writing is worth saving. It's named "Untitled essay" until you title it.
+const worthSaving = (e) => e.id !== null || e.title.trim() !== "" || e.content.trim() !== "";
+
 // Keeps track of the essay being edited and saves it automatically.
-// status is one of: "saved", "unsaved", "saving", "error", "needs-title"
+// status is one of: "saved", "unsaved", "saving", "error"
 export function useEssayDraft({ onSaved }) {
   const [draft, setDraft] = useState(BLANK);
   const [savedPrint, setSavedPrint] = useState(fingerprint(BLANK));
@@ -22,25 +26,26 @@ export function useEssayDraft({ onSaved }) {
   draftRef.current = draft;
   const docKeyRef = useRef(docKey);
   docKeyRef.current = docKey;
+  const savedPrintRef = useRef(savedPrint);
+  savedPrintRef.current = savedPrint;
   const inFlight = useRef(null);
   const onSavedRef = useRef(onSaved);
   onSavedRef.current = onSaved;
 
   const dirty = fingerprint(draft) !== savedPrint;
-  const hasTitle = draft.title.trim() !== "";
+  const canSave = worthSaving(draft);
 
   let status = "saved";
   if (saving) status = "saving";
   else if (error && dirty) status = "error";
-  else if (dirty && !hasTitle) status = "needs-title";
-  else if (dirty) status = "unsaved";
+  else if (dirty && canSave) status = "unsaved";
 
   // Saves the current draft. Resolves to true when the server confirms it.
   const save = useCallback(() => {
     if (inFlight.current) return inFlight.current;
 
     const snapshot = draftRef.current;
-    if (!snapshot.title.trim()) return Promise.resolve(false);
+    if (!worthSaving(snapshot)) return Promise.resolve(false);
 
     const openedKey = docKeyRef.current;
     setSaving(true);
@@ -72,10 +77,10 @@ export function useEssayDraft({ onSaved }) {
 
   // Autosave: wait for a pause in typing, then save
   useEffect(() => {
-    if (!dirty || !hasTitle || saving) return;
+    if (!dirty || !canSave || saving) return;
     const timer = setTimeout(save, error ? RETRY_DELAY : AUTOSAVE_DELAY);
     return () => clearTimeout(timer);
-  }, [draft, dirty, hasTitle, saving, error, save]);
+  }, [draft, dirty, canSave, saving, error, save]);
 
   // Try again as soon as the internet connection comes back
   useEffect(() => {
@@ -86,16 +91,58 @@ export function useEssayDraft({ onSaved }) {
     return () => window.removeEventListener("online", retry);
   }, [save, savedPrint]);
 
-  // Warn before closing the tab with unsaved work
+  // Keep a safety copy in the browser until the server has the latest changes
+  const backedUp = useRef(false);
+  const keepCopy = useCallback(() => {
+    backedUp.current = true;
+    writeBackup(draftRef.current);
+  }, []);
   useEffect(() => {
-    if (!dirty) return;
+    if (dirty && canSave) {
+      const timer = setTimeout(keepCopy, 300);
+      return () => clearTimeout(timer);
+    }
+    if (!dirty && backedUp.current) {
+      backedUp.current = false;
+      clearBackup();
+    }
+  }, [draft, dirty, canSave, keepCopy]);
+
+  // Saves right now instead of waiting for the pause. Used whenever you leave the essay.
+  const flush = useCallback(async () => {
+    const changed = () => worthSaving(draftRef.current) && fingerprint(draftRef.current) !== savedPrintRef.current;
+    if (!changed()) return;
+    keepCopy();
+    if (inFlight.current) await inFlight.current; // an older save is still going: let it finish first
+    if (changed()) await save();
+  }, [keepCopy, save]);
+
+  // Switching browser tabs, switching programs, minimizing, or closing the tab
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("blur", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("blur", flush);
+    };
+  }, [flush]);
+
+  // Only warn before closing the tab if saving isn't working
+  const failing = dirty && !!error;
+  useEffect(() => {
+    if (!failing) return;
     const warn = (e) => {
       e.preventDefault();
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [failing]);
 
   // Before switching essays: save, or ask before throwing changes away.
   // Resolves to true when it's safe to switch.
@@ -103,16 +150,12 @@ export function useEssayDraft({ onSaved }) {
     const current = draftRef.current;
     if (fingerprint(current) === savedPrint) return true;
 
-    if (current.title.trim()) {
-      if (inFlight.current) await inFlight.current;
-      if (fingerprint(draftRef.current) === savedPrint) return true;
-      if (await save()) return true;
-      return window.confirm("This essay couldn't be saved. Leave it anyway and lose the latest changes?");
-    }
+    if (!worthSaving(current)) return true;
 
-    if (!current.content.trim()) return true;
-    return window.confirm("This essay has no title, so it hasn't been saved. Discard it?");
-  }, [save, savedPrint]);
+    await flush();
+    if (fingerprint(draftRef.current) === savedPrintRef.current) return true;
+    return window.confirm("This essay couldn't be saved. Leave it anyway and lose the latest changes?");
+  }, [flush, savedPrint]);
 
   function load(essay) {
     const next = {
@@ -143,5 +186,5 @@ export function useEssayDraft({ onSaved }) {
 
   const update = (fields) => setDraft((cur) => ({ ...cur, ...fields }));
 
-  return { draft, docKey, status, error, dirty, save, settle, load, update, editorLoaded, editorChanged };
+  return { draft, docKey, status, error, dirty, canSave, save, flush, settle, load, update, editorLoaded, editorChanged };
 }

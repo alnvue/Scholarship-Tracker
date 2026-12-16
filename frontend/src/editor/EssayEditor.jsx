@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import { TextSelection } from "@tiptap/pm/state";
 import { makeExtensions } from "./extensions.js";
@@ -6,6 +6,8 @@ import { buildTextIndex, rangeFor } from "./textIndex.js";
 import { PAGE_GAP, PAGE_MARGIN } from "./options.js";
 import { listFootnotes } from "./footnote.js";
 import { FootnoteText, PageNumbers } from "./PageExtras.jsx";
+import { ShortcutHelp } from "./ToolMenus.jsx";
+import { applyFormat, readFormat } from "./textCommands.js";
 import { pagePitch } from "./pagination.js";
 import Toolbar from "./Toolbar.jsx";
 import FindReplace from "./FindReplace.jsx";
@@ -19,11 +21,30 @@ function snapshot(editor) {
   };
 }
 
+const ZOOM_KEY = "essayZoom";
+
+function loadZoom() {
+  try {
+    const saved = Number(localStorage.getItem(ZOOM_KEY));
+    return saved >= 0.25 && saved <= 3 ? saved : 1;
+  } catch {
+    return 1;
+  }
+}
+
 // The Google Docs-style essay editor.
 // It loads `html` once when it appears. To open a different essay, give it a new `key`.
-const EssayEditor = forwardRef(function EssayEditor({ html, onLoad, onChange, onSaveShortcut, paper, onPaper, onPages, pageNumbers, onPageNumbers }, ref) {
+const EssayEditor = forwardRef(function EssayEditor(
+  { html, onLoad, onChange, onSaveShortcut, onPrint, paper, onPaper, onPages, pageNumbers, onPageNumbers },
+  ref,
+) {
   const [findOpen, setFindOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
+  const [countOpen, setCountOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [zoom, setZoom] = useState(loadZoom);
+  const [painted, setPainted] = useState(null); // formatting picked up by the paint format button
+  const desk = useRef(null);
 
   // Keep the latest callbacks without re-creating the editor
   const callbacks = useRef({});
@@ -49,6 +70,7 @@ const EssayEditor = forwardRef(function EssayEditor({ html, onLoad, onChange, on
       onOpenNote: (index) => noteInputs.current[index]?.focus(),
     }),
     content: html || "",
+    parseOptions: { preserveWhitespace: "full" }, // keep tabs and double spaces when an essay is reopened
     immediatelyRender: true,
     shouldRerenderOnTransaction: false, // the toolbar listens for changes itself, so typing stays fast
     editorProps: {
@@ -120,15 +142,69 @@ const EssayEditor = forwardRef(function EssayEditor({ html, onLoad, onChange, on
   // Back to the essay, right after the footnote's number
   function leaveFootnote(index) {
     const note = listFootnotes(editor.state.doc)[index];
-    if (note) editor.chain().setTextSelection(note.pos + 1).focus().run();
+    if (note)
+      editor
+        .chain()
+        .setTextSelection(note.pos + 1)
+        .focus()
+        .run();
   }
 
   function removeFootnote(index) {
     const note = listFootnotes(editor.state.doc)[index];
-    if (note) editor.chain().deleteRange({ from: note.pos, to: note.pos + 1 }).setTextSelection(note.pos).focus().run();
+    if (note)
+      editor
+        .chain()
+        .deleteRange({ from: note.pos, to: note.pos + 1 })
+        .setTextSelection(note.pos)
+        .focus()
+        .run();
   }
 
+  const closeHelp = useCallback(() => {
+    setHelpOpen(false);
+    editor?.commands.focus();
+  }, [editor]);
+
+  // ----- Zoom and paint format -----
+
+  function changeZoom(value) {
+    setZoom(value);
+    try {
+      localStorage.setItem(ZOOM_KEY, String(value));
+    } catch {
+      // storage unavailable, ignore
+    }
+  }
+
+  function fitWidth() {
+    const room = desk.current.clientWidth - 32;
+    changeZoom(Math.min(2, Math.max(0.25, Math.floor((room / paper.width) * 100) / 100)));
+  }
+
+  function paintSelection() {
+    if (!painted) return;
+    // The editor learns about the new selection just after the mouse button comes up
+    setTimeout(() => {
+      applyFormat(editor, painted);
+      setPainted(null);
+    }, 0);
+  }
+
+  // ----- Shortcuts that open something. They work anywhere on the essay page, not just in the text. -----
+
+  const shortcuts = useRef(null);
+  shortcuts.current = handleShortcuts;
+  useEffect(() => {
+    const listen = (e) => {
+      if (wrap.current?.offsetWidth) shortcuts.current(e); // skip while the essay is hidden
+    };
+    window.addEventListener("keydown", listen, true);
+    return () => window.removeEventListener("keydown", listen, true);
+  }, []);
+
   function handleShortcuts(e) {
+    if (e.key === "Escape" && painted) setPainted(null);
     if (!(e.ctrlKey || e.metaKey)) return;
     const key = e.key.toLowerCase();
 
@@ -144,10 +220,20 @@ const EssayEditor = forwardRef(function EssayEditor({ html, onLoad, onChange, on
     // so a shortcut pressed right after Shift+Arrow sees the newest selection.
     editor.view.domObserver?.flush?.();
 
-    if (key === "f" && !e.shiftKey) {
+    if ((key === "f" || key === "h") && !e.shiftKey) {
       e.preventDefault();
       setFindOpen(true);
-    } else if (key === "k" && !e.shiftKey) {
+    } else if (key === "p" && !e.shiftKey) {
+      e.preventDefault();
+      onPrint?.();
+    } else if (key === "c" && e.shiftKey) {
+      e.preventDefault();
+      setCountOpen((v) => !v);
+    } else if (key === "/") {
+      e.preventDefault();
+      e.stopPropagation(); // "/" alone opens the app's search box
+      setHelpOpen((v) => !v);
+    } else if (key === "k" && !e.shiftKey && editor.isFocused) {
       e.preventDefault();
       setLinkOpen(true);
     } else if (key === "s" && !e.shiftKey) {
@@ -159,7 +245,7 @@ const EssayEditor = forwardRef(function EssayEditor({ html, onLoad, onChange, on
   if (!editor) return null;
 
   return (
-    <div className="ed" onKeyDownCapture={handleShortcuts}>
+    <div className={`ed${painted ? " painting" : ""}`}>
       <div className="ed-bar">
         <Toolbar
           editor={editor}
@@ -173,59 +259,82 @@ const EssayEditor = forwardRef(function EssayEditor({ html, onLoad, onChange, on
           pageNumbers={pageNumbers}
           onPageNumbers={onPageNumbers}
           onFootnote={addFootnote}
+          onPrint={onPrint}
+          painting={!!painted}
+          onPaint={() => setPainted(painted ? null : readFormat(editor))}
+          zoom={zoom}
+          onZoom={changeZoom}
+          onFit={fitWidth}
+          countOpen={countOpen}
+          setCountOpen={setCountOpen}
+          onHelp={() => setHelpOpen(true)}
         />
         {findOpen && <FindReplace editor={editor} onClose={() => setFindOpen(false)} />}
       </div>
 
-      <div className="ed-desk" onMouseDown={(e) => {
-        // Clicking the gray area around the page puts the cursor at the end, like a real document app
-        if (e.target === e.currentTarget) {
-          e.preventDefault();
-          editor.commands.focus("end");
-        }
-      }}>
-        <div
-          className="ed-page-wrap"
-          ref={wrap}
-          style={{ width: paper.width, height: pages * pagePitch(paper) - PAGE_GAP, "--page-margin": `${PAGE_MARGIN}px` }}
-        >
-          {/* The sheets of paper, behind the text */}
-          {Array.from({ length: pages }, (_, i) => (
-            <div key={i} className="ed-sheet" style={{ top: i * pagePitch(paper), height: paper.height }} aria-hidden="true" />
-          ))}
+      <div
+        className="ed-desk"
+        ref={desk}
+        onMouseDown={(e) => {
+          // Clicking the gray area around the page puts the cursor at the end, like a real document app
+          if (e.target === e.currentTarget) {
+            e.preventDefault();
+            editor.commands.focus("end");
+          }
+        }}
+      >
+        <div className="ed-zoom" style={{ width: paper.width * zoom, height: (pages * pagePitch(paper) - PAGE_GAP) * zoom }}>
+          <div
+            className="ed-page-wrap"
+            ref={wrap}
+            onMouseUp={paintSelection}
+            style={{
+              width: paper.width,
+              height: pages * pagePitch(paper) - PAGE_GAP,
+              transform: zoom === 1 ? undefined : `scale(${zoom})`,
+              "--page-margin": `${PAGE_MARGIN}px`,
+            }}
+          >
+            {/* The sheets of paper, behind the text */}
+            {Array.from({ length: pages }, (_, i) => (
+              <div key={i} className="ed-sheet" style={{ top: i * pagePitch(paper), height: paper.height }} aria-hidden="true" />
+            ))}
 
-          <EditorContent editor={editor} className="ed-text" />
+            <EditorContent editor={editor} className="ed-text" />
 
-          {/* Covers the space between two pages, so a text selection doesn't show there */}
-          {Array.from({ length: pages - 1 }, (_, i) => (
-            <div
-              key={i}
-              className="ed-page-edge"
-              style={{ top: (i + 1) * pagePitch(paper) - PAGE_GAP - PAGE_MARGIN + 8, height: PAGE_GAP + 2 * PAGE_MARGIN - 16 }}
-              aria-hidden="true"
-            >
-              <div className="ed-page-gap" style={{ top: PAGE_MARGIN - 8, height: PAGE_GAP }} />
-            </div>
-          ))}
+            {/* Covers the space between two pages, so a text selection doesn't show there */}
+            {Array.from({ length: pages - 1 }, (_, i) => (
+              <div
+                key={i}
+                className="ed-page-edge"
+                style={{ top: (i + 1) * pagePitch(paper) - PAGE_GAP - PAGE_MARGIN + 8, height: PAGE_GAP + 2 * PAGE_MARGIN - 16 }}
+                aria-hidden="true"
+              >
+                <div className="ed-page-gap" style={{ top: PAGE_MARGIN - 8, height: PAGE_GAP }} />
+              </div>
+            ))}
 
-          <PageNumbers settings={pageNumbers} pages={pages} paper={paper} font={font} />
+            <PageNumbers settings={pageNumbers} pages={pages} paper={paper} font={font} />
 
-          {rules.map((top, i) => (
-            <div key={i} className="ed-note-rule" style={{ top }} />
-          ))}
-          {notes.map((note) => (
-            <FootnoteText
-              key={note.index}
-              note={note}
-              font={font}
-              inputs={noteInputs}
-              onText={changeFootnote}
-              onDone={leaveFootnote}
-              onRemove={removeFootnote}
-            />
-          ))}
+            {rules.map((top, i) => (
+              <div key={i} className="ed-note-rule" style={{ top }} />
+            ))}
+            {notes.map((note) => (
+              <FootnoteText
+                key={note.index}
+                note={note}
+                font={font}
+                inputs={noteInputs}
+                onText={changeFootnote}
+                onDone={leaveFootnote}
+                onRemove={removeFootnote}
+              />
+            ))}
+          </div>
         </div>
       </div>
+
+      {helpOpen && <ShortcutHelp onClose={closeHelp} />}
     </div>
   );
 });

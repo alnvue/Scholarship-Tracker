@@ -4,7 +4,6 @@ import "./scholarships/scholarships.css";
 import { Icon, PageHead } from "./Parts.jsx";
 import Dashboard from "./Dashboard.jsx";
 import MyScholarships from "./MyScholarships.jsx";
-import DatabasePage from "./scholarships/DatabasePage.jsx";
 import GlobalSearch from "./scholarships/GlobalSearch.jsx";
 import NotificationBell from "./insights/NotificationBell.jsx";
 import AnalyticsPage from "./insights/AnalyticsPage.jsx";
@@ -13,15 +12,13 @@ import "./insights/insights.css";
 import CalendarView from "./CalendarView.jsx";
 import Essays from "./Essays.jsx";
 import Settings, { THEMES, ThemeSwitcher } from "./Settings.jsx";
-import { makeStyles, THEME_VARS } from "./styles.js";
-import { useScholarships, useCatalog, loadSetting, saveSetting } from "./scholarshipUtils.js";
+import { useScholarships, loadSetting, saveSetting } from "./scholarshipUtils.js";
 
-const ui = makeStyles();
 
 const VIEWS = [
   { id: "dashboard", label: "Dashboard", icon: "grid" },
-  { id: "scholarships", label: "My Scholarships", icon: "cap" },
-  { id: "database", label: "Scholarship Database", icon: "database" },
+  { id: "scholarships", label: "Scholarship Database", icon: "database" },
+  { id: "mine", label: "My Scholarships", icon: "cap" },
   { id: "calendar", label: "Calendar", icon: "calendar" },
   { id: "materials", label: "Materials Library", icon: "folder" },
   { id: "research", label: "Research Hub", icon: "search" },
@@ -42,7 +39,6 @@ function App() {
   const [drawer, setDrawer] = useState(false);
 
   const { items, offline, reload } = useScholarships();
-  const catalog = useCatalog();
 
   // What a page should open or search for when you arrive from somewhere else
   const [focus, setFocus] = useState({ view: null, id: null });
@@ -82,13 +78,7 @@ function App() {
   }
 
   function openFromSearch(kind, id) {
-    if (kind === "tracker") go("scholarships", { focusId: id });
-    else go("database", { focusId: id });
-  }
-
-  function openInTracker(id) {
-    reload();
-    go("scholarships", { focusId: id });
+    go(kind === "mine" ? "mine" : "scholarships", { focusId: id });
   }
 
   function chooseTheme(key) {
@@ -146,7 +136,7 @@ function App() {
           </button>
           <span className="crumb">{current.label}</span>
           <span className="spacer" />
-          <GlobalSearch items={items} listings={catalog.listings} onOpen={openFromSearch} onSearchPage={(page, q) => go(page, { q })} />
+          <GlobalSearch items={items} onOpen={openFromSearch} onSearchPage={(page, q) => go(page, { q })} />
           <NotificationBell onOpenScholarship={(id) => go("scholarships", { focusId: id })} />
           <ThemeSwitcher compact value={theme} onChange={chooseTheme} />
         </header>
@@ -157,27 +147,23 @@ function App() {
             <MyScholarships
               items={items}
               offline={offline}
-              reload={() => {
-                reload();
-                catalog.reload();
-              }}
-              listings={catalog.listings}
+              reload={reload}
               focusId={focus.view === "scholarships" ? focus.id : null}
               onFocusDone={clearFocus}
               initialQuery={query.view === "scholarships" ? query.q : ""}
               onNavigate={go}
             />
           )}
-          {view === "database" && (
-            <DatabasePage
-              listings={catalog.listings}
-              offline={catalog.offline}
-              reload={catalog.reload}
-              reloadTracker={reload}
-              initialQuery={query.view === "database" ? query.q : ""}
-              focusId={focus.view === "database" ? focus.id : null}
+          {view === "mine" && (
+            <MyScholarships
+              mineOnly
+              items={items}
+              offline={offline}
+              reload={reload}
+              focusId={focus.view === "mine" ? focus.id : null}
               onFocusDone={clearFocus}
-              onOpenTracker={openInTracker}
+              initialQuery={query.view === "mine" ? query.q : ""}
+              onNavigate={go}
             />
           )}
           {view === "calendar" && <CalendarView items={items} />}
@@ -190,7 +176,7 @@ function App() {
           {/* Stays loaded so an unsaved essay survives switching pages */}
           <div hidden={view !== "materials"}>
             <PageHead title="Materials Library" sub="Your essays, tagged by theme, with a writing check." />
-            <Essays theme={THEME_VARS} ui={ui} />
+            <Essays active={view === "materials"} />
           </div>
         </main>
       </div>

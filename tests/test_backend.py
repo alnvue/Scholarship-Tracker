@@ -6,6 +6,7 @@ It uses a brand-new temporary database and folders, so your real data is never t
 import io
 import os
 import shutil
+import sqlite3
 import sys
 import tempfile
 from datetime import date, timedelta
@@ -120,6 +121,21 @@ check(r.status_code == 400 and r.get_json()["error"], "test push reports honestl
 ach = client.get("/api/achievements").get_json()
 earned = {a["key"] for a in ach["items"] if a["earned"]}
 check({"first_added", "application_submitted"} <= earned, "achievements are earned from real data")
+
+# A long essay earns a badge. Creating its notification must not lock the database.
+run_check()
+long_essay = client.post("/api/essays", json={"title": "Long", "content": "word " * 300, "html": ""}).get_json()
+r = client.post("/api/reminders/check")
+check(r.status_code == 200 and r.get_json()["created"] >= 1, "a long essay earns its badge without an error")
+check(any("Essay drafted" in n["title"] for n in client.get("/api/notifications").get_json()["items"]), "the badge is announced")
+check(client.post("/api/reminders/check").get_json()["created"] == 0, "the badge is only announced once")
+r = client.put(f"/api/essays/{long_essay['id']}", json={"title": "Long", "content": "still saves", "html": ""})
+check(r.status_code == 200, "saving still works after earning a badge")
+holder = sqlite3.connect("scholarships.db")
+holder.execute("BEGIN IMMEDIATE")
+r = client.post("/api/scholarships", json={"name": "Busy", "amount": 1, "deadline": day(9)})
+check(r.status_code == 503 and "busy" in r.get_json()["error"], "a locked database gives a clear message")
+holder.close()
 client.put("/api/settings/preferences", json={"achievements": False})
 check(client.get("/api/achievements").get_json()["enabled"] is False, "achievements can be turned off")
 client.put("/api/settings/preferences", json={"achievements": True})

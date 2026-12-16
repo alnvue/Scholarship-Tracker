@@ -1,10 +1,10 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../Parts.jsx";
-import { formatDate, statusTone } from "../scholarshipUtils.js";
+import { MY_STATUSES, formatDate, statusTone } from "../scholarshipUtils.js";
 import { EMPTY_FILTERS, matches, sortItems, sponsorOf } from "./filters.js";
 
 // The search box in the top bar. It looks through My Scholarships and the Scholarship Database at once.
-export default function GlobalSearch({ items, listings, onOpen, onSearchPage }) {
+export default function GlobalSearch({ items, onOpen, onSearchPage }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
@@ -15,13 +15,15 @@ export default function GlobalSearch({ items, listings, onOpen, onSearchPage }) 
   const results = useMemo(() => {
     if (!query) return [];
     const f = { ...EMPTY_FILTERS, q: query };
-    const mine = sortItems(items.filter((s) => matches(s, f)), "deadline").slice(0, 5);
-    const db = sortItems(listings.filter((l) => !l.tracker_id && matches(l, f)), "deadline").slice(0, 5);
+    const found = sortItems(items.filter((s) => matches(s, f)), "deadline");
+    // Each scholarship is listed once: submitted and awarded ones under My Scholarships, the rest under the database
+    const group = (kind, list) =>
+      list.slice(0, 5).map((s) => ({ kind, id: s.id, title: s.name, sub: sponsorOf(s), badge: s.status, tone: statusTone(s.status), date: s.deadline }));
     return [
-      ...mine.map((s) => ({ kind: "tracker", id: s.id, title: s.name, sub: sponsorOf(s), badge: s.status, tone: statusTone(s.status), date: s.deadline })),
-      ...db.map((l) => ({ kind: "database", id: l.id, title: l.name, sub: sponsorOf(l), badge: "Database", tone: "muted", date: l.deadline })),
+      ...group("mine", found.filter((s) => MY_STATUSES.includes(s.status))),
+      ...group("database", found.filter((s) => !MY_STATUSES.includes(s.status))),
     ];
-  }, [items, listings, query]);
+  }, [items, query]);
 
   // "/" jumps to the search box from anywhere, like many apps
   useEffect(() => {
@@ -81,12 +83,12 @@ export default function GlobalSearch({ items, listings, onOpen, onSearchPage }) 
       {showList && (
         <div className="gsearch-pop" role="listbox">
           {results.length === 0 && <p className="muted-text" style={{ margin: 10 }}>No scholarships match "{q.trim()}".</p>}
-          {["tracker", "database"].map((kind) => {
+          {["mine", "database"].map((kind) => {
             const group = results.filter((r) => r.kind === kind);
             if (!group.length) return null;
             return (
               <div key={kind}>
-                <div className="gsearch-group">{kind === "tracker" ? "My Scholarships" : "Scholarship Database"}</div>
+                <div className="gsearch-group">{kind === "mine" ? "My Scholarships" : "Scholarship Database"}</div>
                 {group.map((r) => {
                   const index = results.indexOf(r);
                   return (
@@ -115,10 +117,10 @@ export default function GlobalSearch({ items, listings, onOpen, onSearchPage }) 
             );
           })}
           <div className="gsearch-foot">
-            <button type="button" className="link-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => { onSearchPage("scholarships", q.trim()); setOpen(false); }}>
+            <button type="button" className="link-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => { onSearchPage("mine", q.trim()); setOpen(false); }}>
               Search My Scholarships
             </button>
-            <button type="button" className="link-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => { onSearchPage("database", q.trim()); setOpen(false); }}>
+            <button type="button" className="link-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => { onSearchPage("scholarships", q.trim()); setOpen(false); }}>
               Search the database
             </button>
           </div>
