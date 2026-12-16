@@ -27,7 +27,7 @@ Full-stack scholarship management application built with React, Python (Flask), 
 - Research Hub: trusted, official places to find scholarships and aid (each link checked against the official site), with your own notes and resources
 - Optional achievements for milestones such as your first submission (turn them off in Settings)
 - Calendar export: download an .ics file, or subscribe so your calendar app stays up to date
-- Materials Library with a Google Docs-style essay editor (Tiptap) and autosave
+- Materials Library with a Google Docs-style essay editor (Tiptap), autosave, real pages (Letter or A4), footnotes, page numbers, and downloads as PDF, PNG, or JPEG
 - Four themes: Light, Dark, Ocean, Forest
 - Browser extension that pulls the name, amount, deadline, and eligibility from the page you are viewing
 - Auto-refreshing list and an offline warning when the backend is not running

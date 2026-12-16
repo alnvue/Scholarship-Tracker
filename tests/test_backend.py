@@ -45,6 +45,18 @@ def new_scholarship(**fields):
     return response.get_json()["id"]
 
 
+# ---------------- Essays ----------------
+numbers = {"position": "bottom-center", "format": "page-of", "first": False, "prefix": "Vue"}
+essay = {"title": "Draft", "themes": ["Leadership"], "content": "Hi", "html": '<p>Hi<sup data-footnote="A note"></sup></p>'}
+saved = client.post("/api/essays", json={**essay, "page_numbers": numbers}).get_json()
+check(saved["page_numbers"] == numbers and "A note" in saved["html"], "essays keep their page numbers and footnotes")
+saved = client.put(f"/api/essays/{saved['id']}", json=essay).get_json()
+check(saved["page_numbers"] == numbers, "saving without page numbers leaves the setting alone")
+saved = client.put(f"/api/essays/{saved['id']}", json={**essay, "page_numbers": None}).get_json()
+check(saved["page_numbers"] is None, "page numbers can be turned off")
+saved = client.put(f"/api/essays/{saved['id']}", json={**essay, "page_numbers": {"position": "sideways"}}).get_json()
+check(saved["page_numbers"] is None, "unknown page number settings are ignored")
+
 # ---------------- Scholarships, statuses, validation ----------------
 sid = new_scholarship(name="Alpha Award", provider="Alpha Org", amount="2,500", deadline=day(5))
 check(client.get(f"/api/scholarships/{sid}").get_json()["status"] == "Researched", "new scholarships start as Researched")

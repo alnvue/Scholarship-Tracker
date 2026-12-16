@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useEditorState } from "@tiptap/react";
 import { Dropdown, MenuItem, keepSelection } from "./Dropdown.jsx";
 import { EdIcon } from "./icons.jsx";
+import { PageIndicator, PageNumberMenu } from "./PageExtras.jsx";
 import { MIXED, readToolbarState, sizeToPx } from "./toolbarState.js";
 import {
   FONTS,
@@ -11,7 +12,7 @@ import {
   MAX_SIZE,
   BLOCK_STYLES,
   LINE_SPACINGS,
-  PAGE_WIDTHS,
+  PAPERS,
   TEXT_COLORS,
   HIGHLIGHT_COLORS,
 } from "./options.js";
@@ -237,7 +238,7 @@ function LinkMenu({ editor, s, open, setOpen }) {
   );
 }
 
-export default function Toolbar({ editor, onFind, linkOpen, setLinkOpen, pageWidth, onPageWidth }) {
+export default function Toolbar({ editor, onFind, linkOpen, setLinkOpen, paper, onPaper, wrap, pages, pageNumbers, onPageNumbers, onFootnote }) {
   const s = useEditorState({ editor, selector: ({ editor: e }) => readToolbarState(e) });
   if (!s) return null;
 
@@ -401,6 +402,11 @@ export default function Toolbar({ editor, onFind, linkOpen, setLinkOpen, pageWid
           <EdIcon name="unlink" />
         </Btn>
       )}
+      <Btn title="Add footnote (Ctrl+Alt+F)" onClick={onFootnote}>
+        <span className="tb-footnote">
+          x<sup>1</sup>
+        </span>
+      </Btn>
 
       <Sep />
 
@@ -455,27 +461,30 @@ export default function Toolbar({ editor, onFind, linkOpen, setLinkOpen, pageWid
 
       <span className="tb-spacer" />
 
+      <PageIndicator wrap={wrap} pages={pages} paper={paper} />
+      <PageNumberMenu settings={pageNumbers} onChange={onPageNumbers} />
+
       <Dropdown
-        title="Page width"
+        title="Paper size"
         align="right"
         label={
           <span className="tb-label">
-            <EdIcon name="page" size={14} /> {PAGE_WIDTHS.find((p) => p.value === pageWidth)?.label || "Page"}
+            <EdIcon name="page" size={14} /> {paper.label}
           </span>
         }
-        width={130}
+        width={190}
       >
         {(close) =>
-          PAGE_WIDTHS.map((p) => (
+          PAPERS.map((p) => (
             <MenuItem
-              key={p.value}
-              active={p.value === pageWidth}
+              key={p.key}
+              active={p.key === paper.key}
               onPick={() => {
-                onPageWidth(p.value);
+                onPaper(p.key);
                 close();
               }}
             >
-              {p.label}
+              {p.label} ({p.detail})
             </MenuItem>
           ))
         }

@@ -1,8 +1,12 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import { TextSelection } from "@tiptap/pm/state";
 import { makeExtensions } from "./extensions.js";
 import { buildTextIndex, rangeFor } from "./textIndex.js";
+import { PAGE_GAP, PAGE_MARGIN } from "./options.js";
+import { listFootnotes } from "./footnote.js";
+import { FootnoteText, PageNumbers } from "./PageExtras.jsx";
+import { pagePitch } from "./pagination.js";
 import Toolbar from "./Toolbar.jsx";
 import FindReplace from "./FindReplace.jsx";
 import "./editor.css";
@@ -17,16 +21,33 @@ function snapshot(editor) {
 
 // The Google Docs-style essay editor.
 // It loads `html` once when it appears. To open a different essay, give it a new `key`.
-const EssayEditor = forwardRef(function EssayEditor({ html, onLoad, onChange, onSaveShortcut, pageWidth, onPageWidth }, ref) {
+const EssayEditor = forwardRef(function EssayEditor({ html, onLoad, onChange, onSaveShortcut, paper, onPaper, onPages, pageNumbers, onPageNumbers }, ref) {
   const [findOpen, setFindOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
 
   // Keep the latest callbacks without re-creating the editor
   const callbacks = useRef({});
-  callbacks.current = { onLoad, onChange };
+  callbacks.current = { onLoad, onChange, onPages };
+
+  const [layout, setLayout] = useState({ pages: 1, notes: [], rules: [], font: undefined });
+  const { pages, notes, rules, font } = layout;
+  const wrap = useRef(null);
+  const noteInputs = useRef([]); // the text box of each footnote
+  const noteToOpen = useRef(null); // a new footnote waiting to appear on its page
+  const live = useRef({});
+  live.current = { paper, pages };
 
   const editor = useEditor({
-    extensions: makeExtensions(),
+    extensions: makeExtensions({
+      pages: {
+        getPaper: () => live.current.paper,
+        onLayout: (next) => {
+          setLayout(next);
+          callbacks.current.onPages?.(next.pages);
+        },
+      },
+      onOpenNote: (index) => noteInputs.current[index]?.focus(),
+    }),
     content: html || "",
     immediatelyRender: true,
     shouldRerenderOnTransaction: false, // the toolbar listens for changes itself, so typing stays fast
@@ -61,13 +82,63 @@ const EssayEditor = forwardRef(function EssayEditor({ html, onLoad, onChange, on
       focus() {
         editor.commands.focus();
       },
+      // What the Download menu needs to draw the essay
+      getPages() {
+        return { root: wrap.current, paper: live.current.paper, count: live.current.pages };
+      },
     }),
     [editor],
   );
 
+  // ----- Footnotes -----
+
+  // Once a new footnote has been placed on its page, start typing in it
+  useEffect(() => {
+    const input = noteInputs.current[noteToOpen.current];
+    if (noteToOpen.current === null || !input) return;
+    noteToOpen.current = null;
+    input.focus();
+  }, [notes]);
+
+  function addFootnote() {
+    const { $to, to: at } = editor.state.selection;
+    if (!$to.parent.isTextblock) return;
+    const index = listFootnotes(editor.state.doc).filter((f) => f.pos < at).length;
+
+    // Keep the font, size, and style of the text around it, so typing after the footnote matches
+    const marks = (editor.state.storedMarks || $to.marks()).filter((m) => m.type.name !== "link");
+    const node = editor.schema.nodes.footnote.create({ text: "" }, null, marks);
+    noteToOpen.current = index;
+    editor.view.dispatch(editor.state.tr.insert(at, node));
+  }
+
+  function changeFootnote(index, text) {
+    const note = listFootnotes(editor.state.doc)[index];
+    if (note) editor.view.dispatch(editor.state.tr.setNodeMarkup(note.pos, null, { text }));
+  }
+
+  // Back to the essay, right after the footnote's number
+  function leaveFootnote(index) {
+    const note = listFootnotes(editor.state.doc)[index];
+    if (note) editor.chain().setTextSelection(note.pos + 1).focus().run();
+  }
+
+  function removeFootnote(index) {
+    const note = listFootnotes(editor.state.doc)[index];
+    if (note) editor.chain().deleteRange({ from: note.pos, to: note.pos + 1 }).setTextSelection(note.pos).focus().run();
+  }
+
   function handleShortcuts(e) {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    if (!(e.ctrlKey || e.metaKey)) return;
     const key = e.key.toLowerCase();
+
+    if (e.altKey) {
+      if (e.code === "KeyF" && editor.isFocused) {
+        e.preventDefault();
+        addFootnote();
+      }
+      return;
+    }
 
     // The editor picks up keyboard selection changes a moment later. Catch it up now,
     // so a shortcut pressed right after Shift+Arrow sees the newest selection.
@@ -95,8 +166,13 @@ const EssayEditor = forwardRef(function EssayEditor({ html, onLoad, onChange, on
           onFind={() => setFindOpen((v) => !v)}
           linkOpen={linkOpen}
           setLinkOpen={setLinkOpen}
-          pageWidth={pageWidth}
-          onPageWidth={onPageWidth}
+          paper={paper}
+          onPaper={onPaper}
+          wrap={wrap}
+          pages={pages}
+          pageNumbers={pageNumbers}
+          onPageNumbers={onPageNumbers}
+          onFootnote={addFootnote}
         />
         {findOpen && <FindReplace editor={editor} onClose={() => setFindOpen(false)} />}
       </div>
@@ -108,8 +184,46 @@ const EssayEditor = forwardRef(function EssayEditor({ html, onLoad, onChange, on
           editor.commands.focus("end");
         }
       }}>
-        <div className="ed-page-wrap" style={{ maxWidth: pageWidth }}>
-          <EditorContent editor={editor} />
+        <div
+          className="ed-page-wrap"
+          ref={wrap}
+          style={{ width: paper.width, height: pages * pagePitch(paper) - PAGE_GAP, "--page-margin": `${PAGE_MARGIN}px` }}
+        >
+          {/* The sheets of paper, behind the text */}
+          {Array.from({ length: pages }, (_, i) => (
+            <div key={i} className="ed-sheet" style={{ top: i * pagePitch(paper), height: paper.height }} aria-hidden="true" />
+          ))}
+
+          <EditorContent editor={editor} className="ed-text" />
+
+          {/* Covers the space between two pages, so a text selection doesn't show there */}
+          {Array.from({ length: pages - 1 }, (_, i) => (
+            <div
+              key={i}
+              className="ed-page-edge"
+              style={{ top: (i + 1) * pagePitch(paper) - PAGE_GAP - PAGE_MARGIN + 8, height: PAGE_GAP + 2 * PAGE_MARGIN - 16 }}
+              aria-hidden="true"
+            >
+              <div className="ed-page-gap" style={{ top: PAGE_MARGIN - 8, height: PAGE_GAP }} />
+            </div>
+          ))}
+
+          <PageNumbers settings={pageNumbers} pages={pages} paper={paper} font={font} />
+
+          {rules.map((top, i) => (
+            <div key={i} className="ed-note-rule" style={{ top }} />
+          ))}
+          {notes.map((note) => (
+            <FootnoteText
+              key={note.index}
+              note={note}
+              font={font}
+              inputs={noteInputs}
+              onText={changeFootnote}
+              onDone={leaveFootnote}
+              onRemove={removeFootnote}
+            />
+          ))}
         </div>
       </div>
     </div>

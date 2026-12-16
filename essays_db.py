@@ -1,7 +1,7 @@
 import sqlite3
 from datetime import datetime
 
-COLUMNS = "id, title, themes, content, updated_at, content_html"
+COLUMNS = "id, title, themes, content, updated_at, content_html, page_numbers"
 
 
 def _connect():
@@ -21,14 +21,16 @@ def create_essay_table():
             themes TEXT DEFAULT '',
             content TEXT DEFAULT '',
             updated_at TEXT,
-            content_html TEXT DEFAULT ''
+            content_html TEXT DEFAULT '',
+            page_numbers TEXT DEFAULT ''
         )
     """)
 
-    try:
-        conn.execute("ALTER TABLE essays ADD COLUMN content_html TEXT DEFAULT ''")
-    except sqlite3.OperationalError:
-        pass  # column already exists
+    for column in ("content_html", "page_numbers"):
+        try:
+            conn.execute(f"ALTER TABLE essays ADD COLUMN {column} TEXT DEFAULT ''")
+        except sqlite3.OperationalError:
+            pass  # column already exists
 
     conn.commit()
     conn.close()
@@ -48,11 +50,11 @@ def get_essay(essay_id):
     return row
 
 
-def add_essay(title, themes, content, html):
+def add_essay(title, themes, content, html, page_numbers=None):
     conn = _connect()
     cursor = conn.execute(
-        "INSERT INTO essays (title, themes, content, content_html, updated_at) VALUES (?, ?, ?, ?, ?)",
-        (title, themes, content, html, _now()),
+        "INSERT INTO essays (title, themes, content, content_html, page_numbers, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+        (title, themes, content, html, page_numbers or "", _now()),
     )
     conn.commit()
     new_id = cursor.lastrowid
@@ -60,11 +62,13 @@ def add_essay(title, themes, content, html):
     return new_id
 
 
-def update_essay(essay_id, title, themes, content, html):
+def update_essay(essay_id, title, themes, content, html, page_numbers=None):
+    """page_numbers=None keeps the setting the essay already has."""
     conn = _connect()
     conn.execute(
-        "UPDATE essays SET title = ?, themes = ?, content = ?, content_html = ?, updated_at = ? WHERE id = ?",
-        (title, themes, content, html, _now(), essay_id),
+        "UPDATE essays SET title = ?, themes = ?, content = ?, content_html = ?, "
+        "page_numbers = COALESCE(?, page_numbers), updated_at = ? WHERE id = ?",
+        (title, themes, content, html, page_numbers, _now(), essay_id),
     )
     conn.commit()
     conn.close()

@@ -35,11 +35,27 @@ export const LINE_SPACINGS = [
 ];
 export const DEFAULT_LINE_SPACING = "1.15";
 
-export const PAGE_WIDTHS = [
-  { label: "Narrow", value: 680 },
-  { label: "Normal", value: 816 },
-  { label: "Wide", value: 1000 },
+// Paper sizes in screen pixels (96 pixels = 1 inch)
+export const PAPERS = [
+  { key: "letter", label: "Letter", detail: "8.5 × 11 in", width: 816, height: 1056 },
+  { key: "a4", label: "A4", detail: "210 × 297 mm", width: 794, height: 1123 },
 ];
+export const PAGE_MARGIN = 96; // 1 inch on every side
+export const PAGE_GAP = 28; // space between two pages on screen
+
+export const PAGE_NUMBER_EDGE = 44; // how far page numbers sit from the edge of the paper
+export const NUMBER_POSITIONS = [
+  { key: "top-left", label: "Top left" },
+  { key: "top-center", label: "Top center" },
+  { key: "top-right", label: "Top right" },
+  { key: "bottom-left", label: "Bottom left" },
+  { key: "bottom-center", label: "Bottom center" },
+  { key: "bottom-right", label: "Bottom right" },
+];
+export const PREFIX_LENGTH = 40; // longest text allowed before a page number
+export const NUMBER_FORMATS = ["number", "page", "page-of"]; // "1", "Page 1", "Page 1 of 5"
+
+export const NOTE_SPACE = 22; // room between the essay and its footnotes, with the line in the middle
 
 export const TEXT_COLORS = [
   "#000000", "#434343", "#666666", "#999999",

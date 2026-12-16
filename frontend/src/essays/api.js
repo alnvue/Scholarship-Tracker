@@ -27,7 +27,7 @@ async function request(path, options = {}) {
 
 // What gets saved for each essay
 export function essayPayload(essay) {
-  return { title: essay.title.trim(), themes: essay.themes, content: essay.content, html: essay.html };
+  return { title: essay.title.trim(), themes: essay.themes, content: essay.content, html: essay.html, page_numbers: essay.page_numbers ?? null };
 }
 
 export const listEssays = () => request("/essays");

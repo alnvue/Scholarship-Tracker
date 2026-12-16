@@ -5,9 +5,13 @@ import TextAlign from "@tiptap/extension-text-align";
 import { Placeholder } from "@tiptap/extensions";
 import { BlockFormat } from "./blockFormat.js";
 import { SearchHighlight } from "./searchHighlight.js";
+import { Footnote } from "./footnote.js";
+import { Pagination } from "./pagination.js";
 
 // Everything the essay editor knows how to do. Each line turns on one feature.
-export function makeExtensions() {
+// `pages` is passed to the page layout: { getPaper, onLayout }. onOpenNote(index) runs when a
+// footnote number is clicked.
+export function makeExtensions({ pages, onOpenNote }) {
   return [
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
@@ -29,6 +33,8 @@ export function makeExtensions() {
     TextAlign.configure({ types: ["heading", "paragraph"] }),
     BlockFormat,
     SearchHighlight,
+    Footnote.configure({ onOpen: onOpenNote }),
+    Pagination.configure(pages),
     Placeholder.configure({ placeholder: "Start writing your essay…" }),
   ];
 }

@@ -1,7 +1,30 @@
+import json
+
 from flask import Blueprint, jsonify, request
 from essays_db import get_essays, get_essay, add_essay, update_essay, delete_essay
 
 essays_bp = Blueprint("essays", __name__)
+
+NUMBER_POSITIONS = {"top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right"}
+NUMBER_FORMATS = {"number", "page", "page-of"}
+MAX_PREFIX = 40
+
+
+def clean_page_numbers(data):
+    """The page number setting as text to store. "" means off, None means it wasn't sent."""
+    if "page_numbers" not in data:
+        return None
+    value = data["page_numbers"]
+    if not isinstance(value, dict):
+        return ""
+    if value.get("position") not in NUMBER_POSITIONS or value.get("format") not in NUMBER_FORMATS:
+        return ""
+    return json.dumps({
+        "position": value["position"],
+        "format": value["format"],
+        "first": bool(value.get("first", True)),
+        "prefix": str(value.get("prefix") or "").strip()[:MAX_PREFIX],  # text before the number, like a last name
+    })
 
 
 def essay_to_dict(row):
@@ -12,6 +35,7 @@ def essay_to_dict(row):
         "content": row[3] or "",
         "updated_at": row[4],
         "html": row[5] or "",
+        "page_numbers": json.loads(row[6]) if row[6] else None,
     }
 
 
@@ -28,7 +52,7 @@ def read_essay_data():
     if len(content) > 50000 or len(html) > 200000:
         return None, "That essay is too long to save."
 
-    return (title, ",".join(themes), content, html), None
+    return (title, ",".join(themes), content, html, clean_page_numbers(data)), None
 
 
 @essays_bp.route("/api/essays", methods=["GET"])

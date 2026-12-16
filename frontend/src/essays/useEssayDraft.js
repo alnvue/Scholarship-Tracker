@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createEssay, updateEssay } from "./api.js";
 
-export const BLANK = { id: null, title: "", themes: [], content: "", html: "" };
+export const BLANK = { id: null, title: "", themes: [], content: "", html: "", page_numbers: null };
 
 const AUTOSAVE_DELAY = 1500; // wait this long after the last change before saving
 const RETRY_DELAY = 10000; // after a failed save, try again this often
 
 // A fingerprint of everything that gets saved, to tell whether there are unsaved changes
-const fingerprint = (e) => JSON.stringify([e.id, e.title.trim(), e.themes, e.html]);
+const fingerprint = (e) => JSON.stringify([e.id, e.title.trim(), e.themes, e.html, e.page_numbers ?? null]);
 
 // Keeps track of the essay being edited and saves it automatically.
 // status is one of: "saved", "unsaved", "saving", "error", "needs-title"
@@ -121,6 +121,7 @@ export function useEssayDraft({ onSaved }) {
       themes: essay.themes || [],
       content: essay.content || "",
       html: essay.html || "",
+      page_numbers: essay.page_numbers || null,
     };
     setDraft(next);
     setSavedPrint(fingerprint(next));

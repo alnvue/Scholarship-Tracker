@@ -21,6 +21,8 @@ const PATHS = {
   up: "m18 15-6-6-6 6",
   down: "m6 9 6 6 6-6",
   page: "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6",
+  download: "M12 4v11M7 11l5 5 5-5M5 20h14",
+  pageNumber: "M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14.5 7l1.5-1v5",
   minus: "M5 12h14",
   plus: "M12 5v14M5 12h14",
 };

@@ -1,12 +1,15 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { MAIN_THEMES, wordCount, sentenceCount, limitNote, checkText, pickFixes } from "./textTools.js";
 import EssayEditor from "./editor/EssayEditor.jsx";
-import { PAGE_WIDTHS } from "./editor/options.js";
+import { Dropdown, MenuItem } from "./editor/Dropdown.jsx";
+import { EdIcon } from "./editor/icons.jsx";
+import { PAPERS } from "./editor/options.js";
 import EssayLibrary from "./essays/EssayLibrary.jsx";
 import PromptFinder from "./essays/PromptFinder.jsx";
 import WritingCheck from "./essays/WritingCheck.jsx";
 import { useEssayDraft, BLANK } from "./essays/useEssayDraft.js";
 import { listEssays, listScholarships, createEssay, updateEssay, deleteEssay } from "./essays/api.js";
+import { FORMATS, downloadEssay } from "./essays/download.js";
 import "./essays/essays.css";
 
 // Essays saved before the editor upgrade may only have plain text. Turn it into paragraphs.
@@ -18,14 +21,13 @@ function textToHtml(text) {
     .join("");
 }
 
-const PAGE_KEY = "essayPageWidth";
+const PAPER_KEY = "essayPaper";
 
-function loadPageWidth() {
+function loadPaper() {
   try {
-    const saved = Number(localStorage.getItem(PAGE_KEY));
-    return PAGE_WIDTHS.some((p) => p.value === saved) ? saved : 816;
+    return PAPERS.find((p) => p.key === localStorage.getItem(PAPER_KEY)) || PAPERS[0];
   } catch {
-    return 816;
+    return PAPERS[0];
   }
 }
 
@@ -44,7 +46,9 @@ function Essays() {
   const [prompt, setPrompt] = useState("");
   const [limit, setLimit] = useState("");
   const [customTag, setCustomTag] = useState("");
-  const [pageWidth, setPageWidth] = useState(loadPageWidth);
+  const [paper, setPaper] = useState(loadPaper);
+  const [pages, setPages] = useState(1);
+  const [downloading, setDownloading] = useState(false);
   const [toast, setToast] = useState(0); // goes up with each "Saved!" pop-up; 0 means hidden
   const editorRef = useRef(null);
 
@@ -140,12 +144,23 @@ function Essays() {
     }
   }
 
-  function changePageWidth(value) {
-    setPageWidth(value);
+  function changePaper(key) {
+    setPaper(PAPERS.find((p) => p.key === key));
     try {
-      localStorage.setItem(PAGE_KEY, String(value));
+      localStorage.setItem(PAPER_KEY, key);
     } catch {
       // storage unavailable, ignore
+    }
+  }
+
+  async function download(format) {
+    setDownloading(true);
+    try {
+      await downloadEssay(editorRef.current.getPages(), draft.title, format);
+    } catch (err) {
+      alert(`The download didn't work. ${err.message}`);
+    } finally {
+      setDownloading(false);
     }
   }
 
@@ -240,6 +255,33 @@ function Essays() {
               >
                 Save
               </button>
+              {draft.content.trim() && (
+                <Dropdown
+                  title="Download this essay"
+                  className="btn btn-sm doc-download"
+                  align="right"
+                  width={200}
+                  label={
+                    <>
+                      <EdIcon name="download" size={14} /> {downloading ? "Downloading…" : "Download"}
+                    </>
+                  }
+                >
+                  {(close) =>
+                    FORMATS.map((f) => (
+                      <MenuItem
+                        key={f.key}
+                        onPick={() => {
+                          close();
+                          if (!downloading) download(f.key);
+                        }}
+                      >
+                        {f.label}
+                      </MenuItem>
+                    ))
+                  }
+                </Dropdown>
+              )}
               <button className="btn btn-sm" onClick={newEssay}>
                 New
               </button>
@@ -297,12 +339,15 @@ function Essays() {
           onLoad={doc.editorLoaded}
           onChange={doc.editorChanged}
           onSaveShortcut={saveNow}
-          pageWidth={pageWidth}
-          onPageWidth={changePageWidth}
+          paper={paper}
+          onPaper={changePaper}
+          onPages={setPages}
+          pageNumbers={draft.page_numbers}
+          onPageNumbers={(page_numbers) => doc.update({ page_numbers })}
         />
 
         <div className="doc-stats" aria-live="polite">
-          {words} {words === 1 ? "word" : "words"} · {draft.content.length} characters · {sentenceCount(draft.content)}{" "}
+          {pages} {pages === 1 ? "page" : "pages"} · {words} {words === 1 ? "word" : "words"} · {draft.content.length} characters · {sentenceCount(draft.content)}{" "}
           {sentenceCount(draft.content) === 1 ? "sentence" : "sentences"}
           {limitNum > 0 && <span className={words > limitNum ? "over" : "under"}> · {limitNote(words, limitNum)}</span>}
         </div>
